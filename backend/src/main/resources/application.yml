@@ -1,0 +1,39 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: mistakemap-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/mistakemap}
+    username: ${DB_USERNAME:mistakemap}
+    password: ${DB_PASSWORD:mistakemap}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+geniffy:
+  base-url: ${GENIFFY_BASE_URL:https://api.geniffy.com}
+  api-key: ${GENIFFY_API_KEY:}
+  timeout-seconds: ${GENIFFY_TIMEOUT_SECONDS:10}
+  sync:
+    scheduler-enabled: ${GENIFFY_SYNC_SCHEDULER_ENABLED:true}
+    interval-ms: ${GENIFFY_SYNC_INTERVAL_MS:30000}
+    initial-delay-ms: ${GENIFFY_SYNC_INITIAL_DELAY_MS:30000}
