@@ -28,8 +28,8 @@
 | | |
 | --- | --- |
 | Video (3 minutes) | <link> |
-| Live app | <link> |
-| Slides (PDF) | [docs/slides.pdf](docs/slides.pdf) |
+| Live app | [https://mistakemap-5mhn.onrender.com](https://mistakemap-5mhn.onrender.com) |
+| Slides (PPTX) | [docs/slides.pptx](docs/slides.pptx) |
 | Problem statement | PS-03 · Adaptive Tutoring from Past Mistakes ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
 
 ---
