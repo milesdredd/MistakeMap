@@ -31,7 +31,7 @@ async function request(path, { method = 'GET', body, headers = {} } = {}) {
   const requestHeaders = { Accept: 'application/json', ...headers }
   const init = {
     method,
-    credentials: 'same-origin',
+    credentials: 'include',
     headers: requestHeaders,
   }
 
