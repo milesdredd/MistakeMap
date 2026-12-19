@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="banner.png" alt="MistakeMap banner" width="100%" />
+  <img src="readme-banner.jpg" alt="Buildathon 2026 by Studio1" width="100%" />
 </p>
 
 <h1 align="center">MistakeMap</h1>
