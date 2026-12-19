@@ -1,5 +1,6 @@
 package com.mistakemap.catalog;
 
+import com.mistakemap.ai.AiQuestionService;
 import com.mistakemap.auth.AppUser;
 import com.mistakemap.course.Course;
 import com.mistakemap.course.CourseRepository;
@@ -22,15 +23,18 @@ public class TeacherQuestionService {
     private final QuestionRepository questionRepository;
     private final MisconceptionCatalogRepository catalogRepository;
     private final CourseRepository courseRepository;
+    private final AiQuestionService aiQuestionService;
 
     public TeacherQuestionService(
             QuestionRepository questionRepository,
             MisconceptionCatalogRepository catalogRepository,
-            CourseRepository courseRepository
+            CourseRepository courseRepository,
+            AiQuestionService aiQuestionService
     ) {
         this.questionRepository = questionRepository;
         this.catalogRepository = catalogRepository;
         this.courseRepository = courseRepository;
+        this.aiQuestionService = aiQuestionService;
     }
 
     @Transactional
@@ -57,18 +61,6 @@ public class TeacherQuestionService {
                     ));
             exam = course.getExam();
         }
-        String misconceptionKey = normalize(request.primaryMisconceptionKey());
-        if (misconceptionKey == null) {
-            misconceptionKey = DEFAULT_MISCONCEPTION_KEY;
-        }
-        final String resolvedMisconceptionKey = misconceptionKey;
-        MisconceptionCatalog misconception = catalogRepository
-                .findById(resolvedMisconceptionKey)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.BAD_REQUEST,
-                        "Unknown misconception key: " + resolvedMisconceptionKey
-                ));
-
         String answerType = normalize(request.answerType());
         if (answerType == null) {
             answerType = DEFAULT_ANSWER_TYPE;
@@ -79,6 +71,7 @@ public class TeacherQuestionService {
         String optionB = null;
         String optionC = null;
         String optionD = null;
+        List<String> normalizedOptions = List.of();
         if (request.options() != null) {
             List<String> rawOptions = request.options();
             if (rawOptions.size() != 4) {
@@ -87,7 +80,7 @@ public class TeacherQuestionService {
                         "Multiple-choice questions need exactly 4 options"
                 );
             }
-            List<String> normalizedOptions = rawOptions.stream()
+            normalizedOptions = rawOptions.stream()
                     .map(value -> value == null ? "" : value.strip())
                     .toList();
             if (normalizedOptions.stream().anyMatch(String::isEmpty)) {
@@ -126,6 +119,34 @@ public class TeacherQuestionService {
             );
         }
 
+        String explanation = normalize(request.explanation());
+        String misconceptionKey = normalize(request.primaryMisconceptionKey());
+        if (explanation == null) {
+            AiQuestionService.QuestionEnrichment enrichment =
+                    aiQuestionService.enrichQuestion(
+                            requireTrimmed(request.prompt()),
+                            normalizedOptions,
+                            correctAnswer,
+                            requireTrimmed(request.topic()),
+                            requireTrimmed(request.subtopic()),
+                            requireTrimmed(request.difficulty()).toUpperCase(Locale.ROOT)
+                    );
+            explanation = enrichment.explanation();
+            if (misconceptionKey == null) {
+                misconceptionKey = enrichment.misconceptionKey();
+            }
+        }
+        if (misconceptionKey == null) {
+            misconceptionKey = DEFAULT_MISCONCEPTION_KEY;
+        }
+        final String resolvedMisconceptionKey = misconceptionKey;
+        MisconceptionCatalog misconception = catalogRepository
+                .findById(resolvedMisconceptionKey)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Unknown misconception key: " + resolvedMisconceptionKey
+                ));
+
         Question question = new Question(
                 "teacher-" + UUID.randomUUID(),
                 exam,
@@ -135,7 +156,7 @@ public class TeacherQuestionService {
                 requireTrimmed(request.prompt()),
                 answerType.toUpperCase(Locale.ROOT),
                 correctAnswer,
-                requireTrimmed(request.explanation()),
+                explanation,
                 misconception.getKey(),
                 true,
                 teacher.getId(),
