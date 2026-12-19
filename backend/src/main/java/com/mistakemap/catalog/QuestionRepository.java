@@ -17,19 +17,22 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND (
-                q.courseId = :courseId
-                OR (
-                  q.courseId IS NULL
-                  AND q.createdBy IS NOT NULL
-                  AND LOWER(q.exam) = LOWER(:exam)
-                )
-              )
+              AND q.courseId = :courseId
             ORDER BY q.id ASC
             """)
-    List<Question> findActiveForCourse(
+    List<Question> findActiveForCourse(@Param("courseId") Long courseId);
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND q.courseId = :courseId
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findActiveForCourseForStudent(
             @Param("courseId") Long courseId,
-            @Param("exam") String exam
+            @Param("studentId") Long studentId
     );
 
     long countByActiveTrue();

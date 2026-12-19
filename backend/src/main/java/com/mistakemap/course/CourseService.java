@@ -5,8 +5,11 @@ import com.mistakemap.auth.AppUserRepository;
 import com.mistakemap.auth.UserRole;
 import com.mistakemap.web.ApiException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +42,7 @@ public class CourseService {
                 normalizeOptional(request.classTiming()),
                 normalizeOptional(request.examDetails()),
                 normalizeOptional(request.detailsMarkdown()),
+                normalizeTopics(request.topics()),
                 teacher.getId(),
                 Instant.now()
         );
@@ -65,7 +69,8 @@ public class CourseService {
                 request.startTiming(),
                 normalizeOptional(request.classTiming()),
                 normalizeOptional(request.examDetails()),
-                normalizeOptional(request.detailsMarkdown())
+                normalizeOptional(request.detailsMarkdown()),
+                normalizeTopics(request.topics())
         );
         Course saved = courseRepository.save(course);
         return toResponse(saved);
@@ -80,8 +85,8 @@ public class CourseService {
     }
 
     @Transactional(readOnly = true)
-    public List<CourseResponse> listTeacherCourses() {
-        return courseRepository.findAllByOrderByIdDesc()
+    public List<CourseResponse> listTeacherCourses(AppUser teacher) {
+        return courseRepository.findAllByCreatedByOrderByIdDesc(teacher.getId())
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -139,7 +144,54 @@ public class CourseService {
                 UserRole.STUDENT,
                 course.getId()
         );
-        return CourseResponse.from(course, subscribed);
+        return CourseResponse.from(course, parseTopics(course.getTopicsText()), subscribed);
+    }
+
+    private String normalizeTopics(List<String> topics) {
+        if (topics == null || topics.isEmpty()) {
+            return null;
+        }
+        Map<String, String> unique = new LinkedHashMap<>();
+        for (String topic : topics) {
+            if (topic == null) {
+                continue;
+            }
+            String cleaned = topic.strip().replaceAll("\\s+", " ");
+            if (cleaned.isEmpty()) {
+                continue;
+            }
+            if (cleaned.length() > 120) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Each topic must be at most 120 characters"
+                );
+            }
+            unique.putIfAbsent(cleaned.toLowerCase(Locale.ROOT), cleaned);
+        }
+        if (unique.isEmpty()) {
+            return null;
+        }
+        if (unique.size() > 100) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "A course can have at most 100 topics"
+            );
+        }
+        return String.join("\n", unique.values());
+    }
+
+    private List<String> parseTopics(String topicsText) {
+        if (topicsText == null || topicsText.isBlank()) {
+            return List.of();
+        }
+        List<String> topics = new ArrayList<>();
+        for (String line : topicsText.split("\n")) {
+            String trimmed = line.strip();
+            if (!trimmed.isEmpty()) {
+                topics.add(trimmed);
+            }
+        }
+        return topics;
     }
 
     private String requireTrimmed(String value) {

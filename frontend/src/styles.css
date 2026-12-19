@@ -2305,3 +2305,461 @@ footer {
 .course-detail-page .question-form {
   margin-top: 1rem;
 }
+
+/* Course topics and MCQ question forms */
+
+.topic-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.55rem 0;
+}
+
+.mcq-options-fieldset,
+.student-options-fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.9rem;
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.mcq-options-fieldset legend,
+.student-options-fieldset legend {
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 0 0.3rem;
+}
+
+.mcq-option-editor-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.mcq-option-editor {
+  display: grid;
+  grid-template-columns: auto 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mcq-correct-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.76rem;
+  color: var(--muted-strong);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mcq-correct-radio input {
+  accent-color: var(--accent);
+}
+
+.mcq-option-input-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted-strong);
+}
+
+.mcq-options-readonly {
+  list-style: none;
+  margin: 0.55rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.mcq-options-readonly li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card-muted);
+  font-size: 0.88rem;
+}
+
+.mcq-options-readonly li.mcq-option-correct {
+  border-color: var(--green);
+}
+
+.mcq-option-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.confidence-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.confidence-button {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.confidence-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.confidence-button-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.confidence-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.student-option-list {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.student-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.student-option:hover {
+  border-color: var(--accent);
+}
+
+.student-option-selected {
+  border-color: var(--accent);
+  background: var(--card-muted);
+}
+
+.student-option input {
+  accent-color: var(--accent);
+}
+
+.student-question-item {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.student-attempt-form {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.attempt-result-summary {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card-muted);
+}
+
+@media (max-width: 640px) {
+  .mcq-option-editor {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .mcq-option-editor input[type='text'] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Teacher overview: courses, progress, top students with faded rest */
+
+.teacher-overview {
+  display: grid;
+  gap: 1rem;
+}
+
+.teacher-overview-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.course-overview-card {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.course-overview-progress {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.course-overview-students {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.course-overview-subheading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.course-overview-subheading h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.course-students-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+}
+
+.course-students-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.course-students-table th,
+.course-students-table td {
+  text-align: left;
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.course-students-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--card-muted);
+}
+
+.course-students-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.course-students-table td:first-child,
+.course-students-table th:first-child {
+  width: 2.2rem;
+  text-align: center;
+}
+
+.course-student-rank {
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+.course-students-fade {
+  position: relative;
+  max-height: 8.5rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.7) 0%,
+    rgba(0, 0, 0, 0.35) 55%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.7) 0%,
+    rgba(0, 0, 0, 0.35) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.course-students-fade .course-students-table-wrap {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: none;
+}
+
+/* AI-adapted question variants */
+.button-ai {
+  border: 1px solid #6d5cff;
+  background: linear-gradient(135deg, #6d5cff 0%, #9b6bff 100%);
+  color: #fff;
+}
+
+.button-ai:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.button-ai:disabled {
+  opacity: 0.55;
+}
+
+.meta-tag-ai {
+  border-color: #6d5cff;
+  color: #6d5cff;
+  background: rgba(109, 92, 255, 0.08);
+}
+
+.question-bank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.ai-variant-panel {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px dashed #6d5cff;
+  border-radius: var(--radius-sm);
+  background: rgba(109, 92, 255, 0.05);
+}
+
+.ai-variant-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.ai-variant-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.ai-variant-controls .field {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.ai-rationale {
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border-left: 3px solid #6d5cff;
+  background: rgba(109, 92, 255, 0.06);
+  font-size: 0.84rem;
+  color: var(--muted-strong);
+}
+
+/* New question popup modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 2rem 1rem;
+  overflow-y: auto;
+  background: rgba(15, 20, 35, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.modal-panel {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 24px 70px rgba(15, 20, 35, 0.28);
+  animation: modal-pop 160ms ease-out;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.modal-header h2 {
+  margin: 0.15rem 0 0;
+  font-size: 1.25rem;
+}
+
+.modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+
+.modal-close:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.modal-close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.question-modal .question-form {
+  margin-top: 0;
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    padding: 0.75rem;
+  }
+
+  .modal-panel {
+    max-height: calc(100vh - 1.5rem);
+    padding: 1rem;
+  }
+}

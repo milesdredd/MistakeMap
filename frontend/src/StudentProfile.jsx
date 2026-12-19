@@ -175,6 +175,19 @@ function StudentProfile({
                       : ''}
                   </p>
                   <CourseMeta course={currentCourse} />
+                  {Array.isArray(currentCourse.topics) &&
+                    currentCourse.topics.length > 0 && (
+                      <div className="topic-chip-list">
+                        {currentCourse.topics.map((topic) => (
+                          <span
+                            className="meta-tag meta-tag-accent"
+                            key={topic}
+                          >
+                            {topic}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   {currentCourse.detailsMarkdown && (
                     <Markdown source={currentCourse.detailsMarkdown} />
                   )}
@@ -276,6 +289,19 @@ function StudentProfile({
                       <p className="form-hint">{course.description}</p>
                     )}
                     <CourseMeta course={course} />
+                    {Array.isArray(course.topics) &&
+                      course.topics.length > 0 && (
+                        <div className="topic-chip-list">
+                          {course.topics.map((topic) => (
+                            <span
+                              className="meta-tag meta-tag-accent"
+                              key={topic}
+                            >
+                              {topic}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     {course.detailsMarkdown && (
                       <Markdown source={course.detailsMarkdown} />
                     )}

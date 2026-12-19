@@ -160,19 +160,8 @@ export function getMyPerformance() {
   return request('/api/v1/students/me/performance')
 }
 
-export function listTeacherQuestions() {
-  return request('/api/v1/teacher/questions')
-}
-
-export function createTeacherQuestion(payload) {
-  return request('/api/v1/teacher/questions', {
-    method: 'POST',
-    body: payload,
-  })
-}
-
-export function getTeacherStudents() {
-  return request('/api/v1/teacher/students')
+export function getTeacherStudents(courseId) {
+  return request(`/api/v1/teacher/students${buildQuery({ courseId })}`)
 }
 
 export function getTeacherStudentPerformance(studentId) {
@@ -230,6 +219,16 @@ export function createTeacherCourseQuestion(courseId, payload) {
     {
       method: 'POST',
       body: payload,
+    },
+  )
+}
+
+export function generateAiQuestionVariant(courseId, questionId, studentId) {
+  return request(
+    `/api/v1/teacher/courses/${encodeURIComponent(String(courseId))}/questions/${encodeURIComponent(String(questionId))}/ai-variant`,
+    {
+      method: 'POST',
+      body: { studentId },
     },
   )
 }

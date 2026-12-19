@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Markdown from './Markdown'
-import { getMyCourseQuestions } from './api/client'
+import { getMyCourseQuestions, submitAttempt } from './api/client'
+
+const OPTION_LABELS = ['A', 'B', 'C', 'D']
+const CONFIDENCE_LEVELS = [1, 2, 3, 4, 5]
+
+function createAttemptKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `attempt-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
 
 function messageFor(error, fallback) {
   return error && typeof error.message === 'string' && error.message.trim()
@@ -23,6 +33,230 @@ function formatDateTime(value) {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+function QuestionAttemptCard({ question, onUnauthorized }) {
+  const options = Array.isArray(question.options) ? question.options : []
+  const isMcq = options.length === 4
+  const [selectedIndex, setSelectedIndex] = useState(null)
+  const [confidence, setConfidence] = useState(null)
+  const [reasoning, setReasoning] = useState('')
+  const [textAnswer, setTextAnswer] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(null)
+  const openedAtRef = useRef(Date.now())
+  const idempotencyKeyRef = useRef(createAttemptKey())
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (submitting || attempt) {
+      return
+    }
+    if (confidence == null) {
+      setError('Choose how confident you are (1 to 5).')
+      return
+    }
+    if (!reasoning.trim()) {
+      setError('Write a short reason for your answer.')
+      return
+    }
+    let answer
+    if (isMcq) {
+      if (selectedIndex == null) {
+        setError('Choose one of the four options.')
+        return
+      }
+      answer = options[selectedIndex]
+    } else {
+      if (!textAnswer.trim()) {
+        setError('Enter your answer.')
+        return
+      }
+      answer = textAnswer.trim()
+    }
+
+    setSubmitting(true)
+    setError('')
+    try {
+      const result = await submitAttempt(
+        {
+          questionId: question.id,
+          answer,
+          reasoning: reasoning.trim(),
+          confidence: Number(confidence),
+          timeTakenSeconds: Math.max(
+            0,
+            Math.floor((Date.now() - openedAtRef.current) / 1000),
+          ),
+        },
+        idempotencyKeyRef.current,
+      )
+      setAttempt(result)
+    } catch (requestError) {
+      if (requestError?.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setError(
+        messageFor(requestError, 'Could not submit your answer. Please try again.'),
+      )
+      idempotencyKeyRef.current = createAttemptKey()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <li className="question-bank-item student-question-item">
+      <div className="question-bank-heading">
+        <div>
+          <strong>
+            Q#{question.id} · {question.topic}
+          </strong>
+          <div className="meta-tags">
+            <span className="meta-tag">{question.subtopic}</span>
+            <span className="meta-tag">{question.difficulty}</span>
+            <span className="meta-tag">
+              {isMcq ? 'Multiple choice' : question.answerType}
+            </span>
+            {question.generatedByAi ? (
+              <span className="meta-tag meta-tag-ai">Personalized for you</span>
+            ) : (
+              <span className="meta-tag meta-tag-accent">Teacher-created</span>
+            )}
+          </div>
+        </div>
+        {attempt && (
+          <span
+            className={`status-badge ${
+              attempt.correct ? 'badge-correct' : 'badge-wrong'
+            }`}
+          >
+            {attempt.correct ? 'Correct' : 'Incorrect'}
+          </span>
+        )}
+      </div>
+      <p className="question-bank-prompt">{question.prompt}</p>
+
+      {attempt ? (
+        <div className="attempt-result-summary">
+          <p className="form-hint">
+            Your answer: <strong>{attempt.submittedAnswer}</strong> · Confidence{' '}
+            {attempt.confidence}/5 · Time {attempt.timeTakenSeconds}s
+          </p>
+          <p className="form-hint">
+            Your reason: {attempt.reasoning}
+          </p>
+          <p className="form-hint">
+            {attempt.correct
+              ? 'Your answer was recorded as correct.'
+              : attempt.analysis?.proposed
+                ? `Your answer was recorded as incorrect. Proposed misconception: ${attempt.analysis.proposed.label}.`
+                : 'Your answer was recorded as incorrect.'}
+          </p>
+        </div>
+      ) : (
+        <form className="attempt-form student-attempt-form" onSubmit={handleSubmit}>
+          <div className="field">
+            <label>Confidence (1 = low, 5 = high)</label>
+            <div
+              className="confidence-scale"
+              role="group"
+              aria-label="Choose your confidence level"
+            >
+              {CONFIDENCE_LEVELS.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  className={`confidence-button ${
+                    confidence === level ? 'confidence-button-active' : ''
+                  }`}
+                  onClick={() => setConfidence(level)}
+                  disabled={submitting}
+                  aria-pressed={confidence === level}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor={`attempt-reason-${question.id}`}>Reason</label>
+            <textarea
+              id={`attempt-reason-${question.id}`}
+              rows="2"
+              value={reasoning}
+              onChange={(event) => setReasoning(event.target.value)}
+              maxLength={4000}
+              required
+              disabled={submitting}
+              placeholder="Explain why you chose your answer."
+            />
+          </div>
+
+          {isMcq ? (
+            <fieldset className="student-options-fieldset">
+              <legend>Choose the correct option</legend>
+              <div className="student-option-list">
+                {options.map((option, index) => (
+                  <label
+                    key={`${question.id}-option-${index}`}
+                    className={`student-option ${
+                      selectedIndex === index ? 'student-option-selected' : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`question-option-${question.id}`}
+                      checked={selectedIndex === index}
+                      onChange={() => setSelectedIndex(index)}
+                      disabled={submitting}
+                    />
+                    <span className="mcq-option-letter">
+                      {OPTION_LABELS[index]}
+                    </span>
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <div className="field">
+              <label htmlFor={`attempt-answer-${question.id}`}>Answer</label>
+              <input
+                id={`attempt-answer-${question.id}`}
+                type="text"
+                value={textAnswer}
+                onChange={(event) => setTextAnswer(event.target.value)}
+                maxLength={1000}
+                required
+                disabled={submitting}
+                placeholder="Enter your answer"
+              />
+            </div>
+          )}
+
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="question-form-actions">
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={submitting}
+            >
+              {submitting ? 'Submitting…' : 'Submit answer'}
+            </button>
+          </div>
+        </form>
+      )}
+    </li>
+  )
 }
 
 function StudentCourseDetail({ course, onBack, onUnauthorized }) {
@@ -62,6 +296,8 @@ function StudentCourseDetail({ course, onBack, onUnauthorized }) {
     }
   }, [loadQuestions])
 
+  const courseTopics = Array.isArray(course.topics) ? course.topics : []
+
   return (
     <div className="course-detail-page">
       <div className="course-detail-toolbar">
@@ -84,6 +320,16 @@ function StudentCourseDetail({ course, onBack, onUnauthorized }) {
         </div>
 
         {course.description && <p className="form-hint">{course.description}</p>}
+
+        {courseTopics.length > 0 && (
+          <div className="topic-chip-list">
+            {courseTopics.map((topic) => (
+              <span className="meta-tag meta-tag-accent" key={topic}>
+                {topic}
+              </span>
+            ))}
+          </div>
+        )}
 
         <div className="course-detail-grid">
           {course.duration && (
@@ -126,9 +372,9 @@ function StudentCourseDetail({ course, onBack, onUnauthorized }) {
           <span className="count-chip">{questions.length} questions</span>
         </div>
         <p className="card-note">
-          These are the questions your teachers have added to this course.
-          Correct answers stay hidden here; they are graded when you attempt a
-          question.
+          Answer each question by choosing your confidence, writing your reason,
+          then selecting one option. Correct answers stay hidden; your attempt is
+          graded when you submit.
         </p>
 
         {status === 'loading' && (
@@ -162,24 +408,11 @@ function StudentCourseDetail({ course, onBack, onUnauthorized }) {
         {questions.length > 0 && (
           <ul className="question-bank-list">
             {questions.map((question) => (
-              <li className="question-bank-item" key={question.id}>
-                <div className="question-bank-heading">
-                  <div>
-                    <strong>
-                      Q#{question.id} · {question.topic}
-                    </strong>
-                    <div className="meta-tags">
-                      <span className="meta-tag">{question.subtopic}</span>
-                      <span className="meta-tag">{question.difficulty}</span>
-                      <span className="meta-tag">{question.answerType}</span>
-                      <span className="meta-tag meta-tag-accent">
-                        Teacher-created
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <p className="question-bank-prompt">{question.prompt}</p>
-              </li>
+              <QuestionAttemptCard
+                key={question.id}
+                question={question}
+                onUnauthorized={onUnauthorized}
+              />
             ))}
           </ul>
         )}

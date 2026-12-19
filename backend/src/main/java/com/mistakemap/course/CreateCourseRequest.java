@@ -2,6 +2,7 @@ package com.mistakemap.course;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 
 public record CreateCourseRequest(
         @NotBlank @Size(max = 120) String name,
@@ -11,6 +12,7 @@ public record CreateCourseRequest(
         java.time.Instant startTiming,
         @Size(max = 200) String classTiming,
         @Size(max = 4000) String examDetails,
-        @Size(max = 20000) String detailsMarkdown
+        @Size(max = 20000) String detailsMarkdown,
+        List<String> topics
 ) {
 }
