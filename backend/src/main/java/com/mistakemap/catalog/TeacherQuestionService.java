@@ -39,7 +39,7 @@ public class TeacherQuestionService {
         this.courseRepository = courseRepository;
         this.aiQuestionService = aiQuestionService;
         this.courseService = courseService;
-    )
+    }
 
     @Transactional
     public TeacherQuestionResponse createQuestion(
