@@ -25,6 +25,8 @@ function buildQuery(params = {}) {
   return query ? `?${query}` : ''
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
+
 async function request(path, { method = 'GET', body, headers = {} } = {}) {
   const requestHeaders = { Accept: 'application/json', ...headers }
   const init = {
@@ -40,7 +42,7 @@ async function request(path, { method = 'GET', body, headers = {} } = {}) {
 
   let response
   try {
-    response = await fetch(path, init)
+    response = await fetch(API_BASE + path, init)
   } catch {
     throw new ApiError({
       status: 0,
