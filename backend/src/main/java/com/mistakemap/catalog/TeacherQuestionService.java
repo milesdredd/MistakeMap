@@ -23,23 +23,20 @@ public class TeacherQuestionService {
     private final QuestionRepository questionRepository;
     private final MisconceptionCatalogRepository catalogRepository;
   
-    private final CourseRepository courseRepository;
     private final AiQuestionService aiQuestionService;
     private final CourseService courseService;
 
     public TeacherQuestionService(
             QuestionRepository questionRepository,
             MisconceptionCatalogRepository catalogRepository,
-            CourseRepository courseRepository,
             AiQuestionService aiQuestionService,
             CourseService courseService
     ) {
         this.questionRepository = questionRepository;
         this.catalogRepository = catalogRepository;
-        this.courseRepository = courseRepository;
         this.aiQuestionService = aiQuestionService;
         this.courseService = courseService;
-    )
+    }
 
     @Transactional
     public TeacherQuestionResponse createQuestion(
