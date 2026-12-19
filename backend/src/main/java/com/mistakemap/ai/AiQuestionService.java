@@ -12,7 +12,7 @@ import com.mistakemap.catalog.QuestionRepository;
 import com.mistakemap.catalog.TeacherQuestionResponse;
 import com.mistakemap.catalog.TeacherQuestionService;
 import com.mistakemap.course.Course;
-import com.mistakemap.course.CourseRepository;
+import com.mistakemap.course.CourseService;
 import com.mistakemap.performance.MisconceptionPerformance;
 import com.mistakemap.performance.StudentPerformanceResponse;
 import com.mistakemap.performance.StudentPerformanceService;
@@ -28,7 +28,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -50,32 +51,37 @@ public class AiQuestionService {
 
     private final AiClient aiClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final CourseRepository courseRepository;
     private final QuestionRepository questionRepository;
     private final AppUserRepository userRepository;
     private final MisconceptionCatalogRepository catalogRepository;
     private final StudentPerformanceService performanceService;
     private final AttemptRepository attemptRepository;
+    private final CourseService courseService;
+    private final TransactionTemplate readTransaction;
+    private final TransactionTemplate writeTransaction;
 
     public AiQuestionService(
             AiClient aiClient,
-            CourseRepository courseRepository,
             QuestionRepository questionRepository,
             AppUserRepository userRepository,
             MisconceptionCatalogRepository catalogRepository,
             StudentPerformanceService performanceService,
-            AttemptRepository attemptRepository
+            AttemptRepository attemptRepository,
+            CourseService courseService,
+            PlatformTransactionManager transactionManager
     ) {
         this.aiClient = aiClient;
-        this.courseRepository = courseRepository;
         this.questionRepository = questionRepository;
         this.userRepository = userRepository;
         this.catalogRepository = catalogRepository;
         this.performanceService = performanceService;
         this.attemptRepository = attemptRepository;
+        this.courseService = courseService;
+        this.readTransaction = new TransactionTemplate(transactionManager);
+        this.readTransaction.setReadOnly(true);
+        this.writeTransaction = new TransactionTemplate(transactionManager);
     }
 
-    @Transactional
     public TeacherQuestionResponse generateVariant(
             AppUser teacher,
             Long courseId,
@@ -88,11 +94,37 @@ public class AiQuestionService {
                     "AI is not configured. Add AI_API_KEY (and optionally AI_MODEL/AI_BASE_URL) to .env and restart the backend."
             );
         }
-        Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "Course not found"
-                ));
+
+        VariantContext context = readTransaction.execute(status ->
+                loadContext(teacher, courseId, questionId, studentId)
+        );
+        if (context == null) {
+            throw new IllegalStateException("Could not load AI variant context");
+        }
+
+        String rawResponse = aiClient.chat(SYSTEM_PROMPT, context.userPrompt());
+        AiQuestionDraft draft = parseDraft(
+                rawResponse,
+                context.baseDifficulty(),
+                context.questionId()
+        );
+
+        TeacherQuestionResponse response = writeTransaction.execute(status ->
+                persistVariant(teacher, context, draft)
+        );
+        if (response == null) {
+            throw new IllegalStateException("Could not persist AI variant");
+        }
+        return response;
+    }
+
+    private VariantContext loadContext(
+            AppUser teacher,
+            Long courseId,
+            Long questionId,
+            Long studentId
+    ) {
+        Course course = courseService.requireOwnedCourse(teacher, courseId);
         Question baseQuestion = questionRepository.findById(questionId)
                 .filter(question -> courseId.equals(question.getCourseId()))
                 .orElseThrow(() -> new ApiException(
@@ -124,11 +156,45 @@ public class AiQuestionService {
                 performance,
                 recentAttempts
         );
-        String rawResponse = aiClient.chat(SYSTEM_PROMPT, userPrompt);
-        AiQuestionDraft draft = parseDraft(rawResponse, baseQuestion);
+        return new VariantContext(
+                courseId,
+                questionId,
+                studentId,
+                baseQuestion.getDifficulty(),
+                baseQuestion.getPrimaryMisconceptionKey(),
+                userPrompt
+        );
+    }
+
+    private TeacherQuestionResponse persistVariant(
+            AppUser teacher,
+            VariantContext context,
+            AiQuestionDraft draft
+    ) {
+        courseService.requireOwnedCourse(teacher, context.courseId());
+        Question baseQuestion = questionRepository.findById(context.questionId())
+                .filter(question -> context.courseId().equals(question.getCourseId()))
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Question not found in this course"
+                ));
+        AppUser student = userRepository.findById(context.studentId())
+                .filter(user -> user.getRole() == UserRole.STUDENT)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Student not found"
+                ));
+        if (student.getCourseId() == null
+                || !context.courseId().equals(student.getCourseId())) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "Student is not subscribed to this course"
+            );
+        }
+
         String misconceptionKey = resolveMisconceptionKey(
                 draft.misconceptionKey(),
-                baseQuestion.getPrimaryMisconceptionKey()
+                context.baseMisconceptionKey()
         );
         MisconceptionCatalog misconception = catalogRepository.findById(misconceptionKey)
                 .orElseThrow(() -> new ApiException(
@@ -149,13 +215,13 @@ public class AiQuestionService {
                 misconception.getKey(),
                 true,
                 teacher.getId(),
-                courseId,
+                context.courseId(),
                 options.get(0),
                 options.get(1),
                 options.get(2),
                 options.get(3),
                 baseQuestion.getId(),
-                student.getId(),
+                context.studentId(),
                 true,
                 draft.rationale()
         );
@@ -344,7 +410,11 @@ public class AiQuestionService {
         return builder.toString();
     }
 
-    private AiQuestionDraft parseDraft(String rawResponse, Question base) {
+    private AiQuestionDraft parseDraft(
+            String rawResponse,
+            String baseDifficulty,
+            Long baseQuestionId
+    ) {
         if (rawResponse == null || rawResponse.isBlank()) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI returned an empty question. Try again.");
         }
@@ -385,11 +455,11 @@ public class AiQuestionService {
             if (explanation == null || explanation.isBlank()) {
                 throw new IllegalArgumentException("explanation is required");
             }
-            String difficulty = normalizeDifficulty(text(node, "difficulty"), base.getDifficulty());
+            String difficulty = normalizeDifficulty(text(node, "difficulty"), baseDifficulty);
             String misconceptionKey = text(node, "misconceptionKey");
             String rationale = text(node, "rationale");
             if (rationale == null || rationale.isBlank()) {
-                rationale = "Adapted from question #" + base.getId()
+                rationale = "Adapted from question #" + baseQuestionId
                         + " to target this student's demonstrated mistakes.";
             }
             return new AiQuestionDraft(
@@ -462,6 +532,16 @@ public class AiQuestionService {
         return fallback == null || fallback.isBlank()
                 ? TeacherQuestionService.DEFAULT_MISCONCEPTION_KEY
                 : fallback;
+    }
+
+    private record VariantContext(
+            Long courseId,
+            Long questionId,
+            Long studentId,
+            String baseDifficulty,
+            String baseMisconceptionKey,
+            String userPrompt
+    ) {
     }
 
     private record AiQuestionDraft(

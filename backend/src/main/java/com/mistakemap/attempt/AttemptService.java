@@ -80,6 +80,7 @@ public class AttemptService {
 
         Question question = questionRepository.findById(request.questionId())
                 .filter(Question::isActive)
+                .filter(candidate -> isEligibleForStudent(candidate, student))
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND,
                         "Question not found"
@@ -188,6 +189,18 @@ public class AttemptService {
             return;
         }
         geniffyMemoryService.saveConfirmedMisconception(misconceptionId);
+    }
+
+    private boolean isEligibleForStudent(Question question, AppUser student) {
+        if (question.getTargetStudentId() != null
+                && !Objects.equals(question.getTargetStudentId(), student.getId())) {
+            return false;
+        }
+        if (question.getCourseId() != null) {
+            return student.getCourseId() != null
+                    && Objects.equals(question.getCourseId(), student.getCourseId());
+        }
+        return true;
     }
 
     private void createProposal(Attempt attempt, String proposedKey, Instant proposedAt) {

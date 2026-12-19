@@ -81,6 +81,7 @@ public class AdaptiveQuestionService {
         for (Question question : eligible) {
             if (question == null
                     || question.getId() == null
+                    || !isEligibleForStudent(question, student)
                     || answeredCorrectly.contains(question.getId())) {
                 continue;
             }
@@ -122,6 +123,18 @@ public class AdaptiveQuestionService {
                 .filter(Objects::nonNull)
                 .map(QuestionSummary::from)
                 .toList();
+    }
+
+    private boolean isEligibleForStudent(Question question, AppUser student) {
+        if (question.getTargetStudentId() != null
+                && !Objects.equals(question.getTargetStudentId(), student.getId())) {
+            return false;
+        }
+        if (question.getCourseId() != null) {
+            return student.getCourseId() != null
+                    && Objects.equals(question.getCourseId(), student.getCourseId());
+        }
+        return true;
     }
 
     private List<Question> loadEligibleQuestions(String exam, String topic) {

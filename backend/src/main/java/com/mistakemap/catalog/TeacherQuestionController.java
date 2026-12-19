@@ -30,8 +30,8 @@ public class TeacherQuestionController {
 
     @GetMapping
     public List<TeacherQuestionResponse> listQuestions(HttpServletRequest request) {
-        sessionService.currentTeacher(request);
-        return questionService.listQuestions();
+        AppUser teacher = sessionService.currentTeacher(request);
+        return questionService.listQuestions(teacher);
     }
 
     @PostMapping

@@ -1,5 +1,6 @@
 package com.mistakemap.web;
 
+import com.mistakemap.ai.AiException;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -20,6 +21,15 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApiException(ApiException exception) {
         return response(exception.getStatus(), exception.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(AiException.class)
+    public ResponseEntity<ApiError> handleAiException(AiException exception) {
+        HttpStatus status = HttpStatus.resolve(exception.getStatusCode());
+        if (status == null) {
+            status = HttpStatus.BAD_GATEWAY;
+        }
+        return response(status, exception.getMessage(), Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

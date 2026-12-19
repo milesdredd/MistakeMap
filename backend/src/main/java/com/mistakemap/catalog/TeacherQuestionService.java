@@ -3,7 +3,7 @@ package com.mistakemap.catalog;
 import com.mistakemap.ai.AiQuestionService;
 import com.mistakemap.auth.AppUser;
 import com.mistakemap.course.Course;
-import com.mistakemap.course.CourseRepository;
+import com.mistakemap.course.CourseService;
 import com.mistakemap.web.ApiException;
 import java.util.HashSet;
 import java.util.List;
@@ -22,20 +22,24 @@ public class TeacherQuestionService {
 
     private final QuestionRepository questionRepository;
     private final MisconceptionCatalogRepository catalogRepository;
+  
     private final CourseRepository courseRepository;
     private final AiQuestionService aiQuestionService;
+    private final CourseService courseService;
 
     public TeacherQuestionService(
             QuestionRepository questionRepository,
             MisconceptionCatalogRepository catalogRepository,
             CourseRepository courseRepository,
-            AiQuestionService aiQuestionService
+            AiQuestionService aiQuestionService,
+            CourseService courseService
     ) {
         this.questionRepository = questionRepository;
         this.catalogRepository = catalogRepository;
         this.courseRepository = courseRepository;
         this.aiQuestionService = aiQuestionService;
-    }
+        this.courseService = courseService;
+    )
 
     @Transactional
     public TeacherQuestionResponse createQuestion(
@@ -54,11 +58,7 @@ public class TeacherQuestionService {
         Course course = null;
         String exam = requireTrimmed(request.exam());
         if (courseId != null) {
-            course = courseRepository.findById(courseId)
-                    .orElseThrow(() -> new ApiException(
-                            HttpStatus.NOT_FOUND,
-                            "Course not found"
-                    ));
+            course = courseService.requireOwnedCourse(teacher, courseId);
             exam = course.getExam();
         }
         String answerType = normalize(request.answerType());
@@ -176,8 +176,22 @@ public class TeacherQuestionService {
     }
 
     @Transactional(readOnly = true)
-    public List<TeacherQuestionResponse> listQuestions() {
-        return questionRepository.findAllByOrderByIdDesc()
+    public List<TeacherQuestionResponse> listCourseQuestions(
+            AppUser teacher,
+            Long courseId
+    ) {
+        courseService.requireOwnedCourse(teacher, courseId);
+        return questionRepository
+                .findActiveForCourse(courseId)
+                .stream()
+                .map(TeacherQuestionResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeacherQuestionResponse> listQuestions(AppUser teacher) {
+        return questionRepository
+                .findAllByCreatedByOrderByIdDesc(teacher.getId())
                 .stream()
                 .map(TeacherQuestionResponse::from)
                 .toList();

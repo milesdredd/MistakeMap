@@ -2,6 +2,7 @@ package com.mistakemap.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -26,6 +28,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -175,6 +178,109 @@ class AiQuestionWorkflowIntegrationTest {
                                 {"studentId": %d}
                                 """.formatted(otherStudentId)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void mapsProviderFailureToBadGateway() throws Exception {
+        MockHttpSession teacher = login("demo_teacher");
+        VariantSetup setup = prepareVariant(teacher);
+        when(aiClient.chat(anyString(), anyString()))
+                .thenThrow(new AiException(502, "AI provider is unavailable", null));
+
+        mockMvc.perform(post(
+                        "/api/v1/teacher/courses/{courseId}/questions/{questionId}/ai-variant",
+                        setup.courseId(),
+                        setup.questionId())
+                        .session(teacher)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"studentId": %d}
+                                """.formatted(setup.studentId())))
+                .andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void mapsProviderUnavailableToServiceUnavailable() throws Exception {
+        MockHttpSession teacher = login("demo_teacher");
+        VariantSetup setup = prepareVariant(teacher);
+        when(aiClient.chat(anyString(), anyString()))
+                .thenThrow(new AiException(503, "AI provider is unavailable", null));
+
+        mockMvc.perform(post(
+                        "/api/v1/teacher/courses/{courseId}/questions/{questionId}/ai-variant",
+                        setup.courseId(),
+                        setup.questionId())
+                        .session(teacher)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"studentId": %d}
+                                """.formatted(setup.studentId())))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void unconfiguredProviderReturnsServiceUnavailableWithoutCallingProvider() throws Exception {
+        MockHttpSession teacher = login("demo_teacher");
+        VariantSetup setup = prepareVariant(teacher);
+        when(aiClient.isConfigured()).thenReturn(false);
+
+        mockMvc.perform(post(
+                        "/api/v1/teacher/courses/{courseId}/questions/{questionId}/ai-variant",
+                        setup.courseId(),
+                        setup.questionId())
+                        .session(teacher)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"studentId": %d}
+                                """.formatted(setup.studentId())))
+                .andExpect(status().isServiceUnavailable());
+
+        verify(aiClient, never()).chat(anyString(), anyString());
+    }
+
+    @Test
+    void providerCallRunsOutsideAnyActiveSpringTransaction() throws Exception {
+        MockHttpSession teacher = login("demo_teacher");
+        VariantSetup setup = prepareVariant(teacher);
+        AtomicBoolean transactionActive = new AtomicBoolean(true);
+        when(aiClient.chat(anyString(), anyString())).thenAnswer(invocation -> {
+            transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return """
+                    {
+                      "prompt": "What is 1/3 + 1/5?",
+                      "options": ["8/15", "2/8", "1/8", "2/15"],
+                      "correctOptionIndex": 0,
+                      "explanation": "Use a common denominator of 15.",
+                      "difficulty": "EASY",
+                      "misconceptionKey": "arithmetic.denominator_addition",
+                      "rationale": "Targets adding denominators directly."
+                    }
+                    """;
+        });
+
+        mockMvc.perform(post(
+                        "/api/v1/teacher/courses/{courseId}/questions/{questionId}/ai-variant",
+                        setup.courseId(),
+                        setup.questionId())
+                        .session(teacher)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"studentId": %d}
+                                """.formatted(setup.studentId())))
+                .andExpect(status().isCreated());
+
+        assertThat(transactionActive).isFalse();
+    }
+
+    private VariantSetup prepareVariant(MockHttpSession teacher) throws Exception {
+        long courseId = createCourse(teacher);
+        MockHttpSession student = login("demo_student_1");
+        assignCourse(student, courseId);
+        long baseQuestionId = createBaseQuestion(teacher, courseId);
+        return new VariantSetup(courseId, baseQuestionId, userId("demo_student_1"));
+    }
+
+    private record VariantSetup(long courseId, long questionId, long studentId) {
     }
 
     private long createCourse(MockHttpSession teacher) throws Exception {
