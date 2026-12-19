@@ -13,6 +13,72 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     List<Question> findAllByOrderByIdDesc();
 
+    List<Question> findAllByCreatedByOrderByIdDesc(Long createdBy);
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+              AND (q.courseId IS NULL OR q.courseId = :courseId)
+              AND LOWER(q.exam) = LOWER(:exam)
+              AND LOWER(q.topic) = LOWER(:topic)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findEligibleForStudentByExamAndTopic(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
+            @Param("exam") String exam,
+            @Param("topic") String topic,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+              AND (q.courseId IS NULL OR q.courseId = :courseId)
+              AND LOWER(q.exam) = LOWER(:exam)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findEligibleForStudentByExam(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
+            @Param("exam") String exam,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+              AND (q.courseId IS NULL OR q.courseId = :courseId)
+              AND LOWER(q.topic) = LOWER(:topic)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findEligibleForStudentByTopic(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
+            @Param("topic") String topic,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+              AND (q.courseId IS NULL OR q.courseId = :courseId)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findEligibleForStudent(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
+            Pageable pageable
+    );
+
     @Query("""
             SELECT q
             FROM Question q

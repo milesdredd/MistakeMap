@@ -2,9 +2,7 @@ package com.mistakemap.catalog;
 
 import com.mistakemap.auth.AppUser;
 import com.mistakemap.auth.DemoSessionService;
-import com.mistakemap.course.Course;
 import com.mistakemap.course.CourseRepository;
-import com.mistakemap.web.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -60,13 +58,8 @@ public class CourseQuestionController {
             @PathVariable Long courseId,
             HttpServletRequest request
     ) {
-        sessionService.currentTeacher(request);
-        requireCourse(courseId);
-        return questionRepository
-                .findActiveForCourse(courseId)
-                .stream()
-                .map(TeacherQuestionResponse::from)
-                .toList();
+        AppUser teacher = sessionService.currentTeacher(request);
+        return teacherQuestionService.listCourseQuestions(teacher, courseId);
     }
 
     @PostMapping("/api/v1/teacher/courses/{courseId}/questions")
@@ -76,20 +69,11 @@ public class CourseQuestionController {
             HttpServletRequest request
     ) {
         AppUser teacher = sessionService.currentTeacher(request);
-        requireCourse(courseId);
         TeacherQuestionResponse created = teacherQuestionService.createQuestion(
                 teacher,
                 courseId,
                 createRequest
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
-    }
-
-    private Course requireCourse(Long courseId) {
-        return courseRepository.findById(courseId)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "Course not found"
-                ));
     }
 }

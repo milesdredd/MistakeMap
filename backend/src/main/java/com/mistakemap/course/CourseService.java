@@ -56,11 +56,7 @@ public class CourseService {
             Long courseId,
             CreateCourseRequest request
     ) {
-        Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "Course not found"
-                ));
+        Course course = requireOwnedCourse(teacher, courseId);
         course.updateDetails(
                 requireTrimmed(request.name()),
                 normalizeOptional(request.description()),
@@ -137,6 +133,25 @@ public class CourseService {
                         HttpStatus.NOT_FOUND,
                         "Course not found"
                 ));
+    }
+
+    @Transactional(readOnly = true)
+    public Course requireOwnedCourse(AppUser teacher, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Course not found"
+                ));
+        if (teacher == null
+                || teacher.getId() == null
+                || course.getCreatedBy() == null
+                || !course.getCreatedBy().equals(teacher.getId())) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "Course access required"
+            );
+        }
+        return course;
     }
 
     private CourseResponse toResponse(Course course) {

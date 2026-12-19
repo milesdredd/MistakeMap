@@ -41,7 +41,7 @@ public class QuestionController {
             @RequestParam(defaultValue = "" + DEFAULT_LIMIT) int limit,
             HttpServletRequest request
     ) {
-        sessionService.currentStudent(request);
+        AppUser student = sessionService.currentStudent(request);
         if (limit < 1 || limit > MAX_LIMIT) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -55,20 +55,33 @@ public class QuestionController {
 
         List<Question> questions;
         if (normalizedExam != null && normalizedTopic != null) {
-            questions = questionRepository
-                    .findByActiveTrueAndExamIgnoreCaseAndTopicIgnoreCaseOrderByIdAsc(
-                            normalizedExam,
-                            normalizedTopic,
-                            pageable
-                    );
+            questions = questionRepository.findEligibleForStudentByExamAndTopic(
+                    student.getId(),
+                    student.getCourseId(),
+                    normalizedExam,
+                    normalizedTopic,
+                    pageable
+            );
         } else if (normalizedExam != null) {
-            questions = questionRepository
-                    .findByActiveTrueAndExamIgnoreCaseOrderByIdAsc(normalizedExam, pageable);
+            questions = questionRepository.findEligibleForStudentByExam(
+                    student.getId(),
+                    student.getCourseId(),
+                    normalizedExam,
+                    pageable
+            );
         } else if (normalizedTopic != null) {
-            questions = questionRepository
-                    .findByActiveTrueAndTopicIgnoreCaseOrderByIdAsc(normalizedTopic, pageable);
+            questions = questionRepository.findEligibleForStudentByTopic(
+                    student.getId(),
+                    student.getCourseId(),
+                    normalizedTopic,
+                    pageable
+            );
         } else {
-            questions = questionRepository.findByActiveTrueOrderByIdAsc(pageable);
+            questions = questionRepository.findEligibleForStudent(
+                    student.getId(),
+                    student.getCourseId(),
+                    pageable
+            );
         }
 
         return questions.stream().map(QuestionSummary::from).toList();
