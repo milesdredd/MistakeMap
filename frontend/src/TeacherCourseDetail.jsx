@@ -14,8 +14,6 @@ const EMPTY_FORM = {
   topic: '',
   subtopic: '',
   difficulty: 'EASY',
-  explanation: '',
-  primaryMisconceptionKey: '',
   options: ['', '', '', ''],
   correctOptionIndex: 0,
 }
@@ -198,8 +196,6 @@ function TeacherCourseDetail({
         difficulty: form.difficulty,
         options: form.options.map((option) => option.trim()),
         correctOptionIndex: form.correctOptionIndex,
-        explanation: form.explanation,
-        primaryMisconceptionKey: form.primaryMisconceptionKey,
       })
       if (!activeRef.current) {
         return
@@ -715,36 +711,11 @@ function TeacherCourseDetail({
               </span>
             </fieldset>
 
-            <div className="field">
-              <label htmlFor="course-q-explanation">Explanation</label>
-              <textarea
-                id="course-q-explanation"
-                rows="2"
-                value={form.explanation}
-                onChange={(event) => setField('explanation', event.target.value)}
-                maxLength={4000}
-                required
-                disabled={submitting}
-                placeholder="Show the worked reasoning for the correct answer."
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="course-q-misconception">
-                Misconception key (optional)
-              </label>
-              <input
-                id="course-q-misconception"
-                type="text"
-                value={form.primaryMisconceptionKey}
-                onChange={(event) =>
-                  setField('primaryMisconceptionKey', event.target.value)
-                }
-                maxLength={100}
-                disabled={submitting}
-                placeholder="Defaults to general.unclassified_error"
-              />
-            </div>
+            <p className="ai-form-note">
+              AI will write the worked explanation and identify the misconception
+              after you add the question, so you only need the question, options,
+              and the correct option.
+            </p>
 
             {submitError && (
               <div className="form-error" role="alert">

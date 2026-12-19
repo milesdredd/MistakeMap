@@ -43,6 +43,11 @@ public class AiQuestionService {
             Create one brand-new multiple-choice question tailored to a specific student's mistakes.
             Always return a single valid JSON object and no markdown, no code fences, no extra text.
             """;
+    private static final String ENRICH_SYSTEM_PROMPT = """
+            You are an expert exam author and misconception analyst for MistakeMap.
+            Given a teacher's question, write the worked explanation and identify the primary misconception it tests.
+            Always return a single valid JSON object and no markdown, no code fences, no extra text.
+            """;
 
     private final AiClient aiClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -223,6 +228,90 @@ public class AiQuestionService {
         variant.addTargetMisconception(misconception);
         questionRepository.save(variant);
         return TeacherQuestionResponse.from(variant);
+    }
+
+    public QuestionEnrichment enrichQuestion(
+            String prompt,
+            List<String> options,
+            String correctAnswer,
+            String topic,
+            String subtopic,
+            String difficulty
+    ) {
+        if (!aiClient.isConfigured()) {
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "AI is not configured. Add AI_API_KEY (and optionally AI_MODEL/AI_BASE_URL) to .env and restart the backend so it can write the explanation."
+            );
+        }
+        StringBuilder builder = new StringBuilder();
+        builder.append("Teacher's question:\n");
+        builder.append("Topic: ").append(topic)
+                .append(" | Subtopic: ").append(subtopic)
+                .append(" | Difficulty: ").append(difficulty).append("\n");
+        builder.append("Prompt: ").append(prompt).append("\n");
+        if (!options.isEmpty()) {
+            builder.append("Options:\n");
+            for (int index = 0; index < options.size(); index++) {
+                builder.append((char) ('A' + index)).append(") ")
+                        .append(options.get(index)).append("\n");
+            }
+        }
+        builder.append("Correct answer: ").append(correctAnswer).append("\n\n");
+        builder.append("Allowed misconception keys (choose the best one, or general.unclassified_error if none fit):\n");
+        for (MisconceptionCatalog catalog : catalogRepository.findAll()) {
+            builder.append("- ").append(catalog.getKey())
+                    .append(": ").append(catalog.getLabel()).append("\n");
+        }
+        builder.append("""
+
+                TASK:
+                - Write a clear, concise worked explanation (2-5 sentences) that shows why the correct answer is right and, when useful, why a likely wrong option is wrong.
+                - Use plain text math (for example 1/4 + 1/5 = 9/20, sqrt(x), x^2) instead of LaTeX.
+                - Identify the single primary misconception this question tests, using exactly one allowed misconception key.
+                - Return JSON with exactly these fields:
+                {
+                  "explanation": "worked reasoning",
+                  "misconceptionKey": "allowed.key"
+                }
+                """);
+        String rawResponse = aiClient.chat(ENRICH_SYSTEM_PROMPT, builder.toString());
+        return parseEnrichment(rawResponse);
+    }
+
+    private QuestionEnrichment parseEnrichment(String rawResponse) {
+        if (rawResponse == null || rawResponse.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "AI returned an empty explanation. Try again.");
+        }
+        String json = rawResponse.strip();
+        int start = json.indexOf('{');
+        int end = json.lastIndexOf('}');
+        if (start < 0 || end <= start) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "AI returned an invalid explanation. Try again.");
+        }
+        try {
+            JsonNode node = objectMapper.readTree(json.substring(start, end + 1));
+            String explanation = text(node, "explanation");
+            if (explanation == null || explanation.isBlank()) {
+                throw new IllegalArgumentException("explanation is required");
+            }
+            String key = resolveMisconceptionKey(
+                    text(node, "misconceptionKey"),
+                    TeacherQuestionService.DEFAULT_MISCONCEPTION_KEY
+            );
+            return new QuestionEnrichment(explanation.strip(), key);
+        } catch (ApiException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            logger.warn(
+                    "AI returned unparseable explanation JSON ({})",
+                    exception.getClass().getSimpleName()
+            );
+            throw new ApiException(
+                    HttpStatus.BAD_GATEWAY,
+                    "AI returned an invalid explanation. Try again."
+            );
+        }
     }
 
     private String buildUserPrompt(
@@ -463,6 +552,12 @@ public class AiQuestionService {
             String difficulty,
             String misconceptionKey,
             String rationale
+    ) {
+    }
+
+    public record QuestionEnrichment(
+            String explanation,
+            String misconceptionKey
     ) {
     }
 }

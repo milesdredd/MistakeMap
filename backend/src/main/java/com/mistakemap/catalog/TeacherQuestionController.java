@@ -36,7 +36,7 @@ public class TeacherQuestionController {
 
     @PostMapping
     public ResponseEntity<TeacherQuestionResponse> createQuestion(
-            @Valid @RequestBody CreateQuestionRequest createRequest,
+            @RequestBody CreateQuestionRequest createRequest,
             HttpServletRequest request
     ) {
         AppUser teacher = sessionService.currentTeacher(request);
