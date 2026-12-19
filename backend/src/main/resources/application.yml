@@ -37,3 +37,9 @@ geniffy:
     scheduler-enabled: ${GENIFFY_SYNC_SCHEDULER_ENABLED:true}
     interval-ms: ${GENIFFY_SYNC_INTERVAL_MS:30000}
     initial-delay-ms: ${GENIFFY_SYNC_INITIAL_DELAY_MS:30000}
+
+ai:
+  base-url: ${AI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+  api-key: ${AI_API_KEY:}
+  model: ${AI_MODEL:gemini-3.5-flash-lite}
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:30}

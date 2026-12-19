@@ -1,0 +1,8 @@
+ALTER TABLE course
+    ADD COLUMN topics TEXT;
+
+ALTER TABLE question
+    ADD COLUMN option_a VARCHAR(1000),
+    ADD COLUMN option_b VARCHAR(1000),
+    ADD COLUMN option_c VARCHAR(1000),
+    ADD COLUMN option_d VARCHAR(1000);

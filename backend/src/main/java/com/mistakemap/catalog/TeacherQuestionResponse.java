@@ -1,5 +1,7 @@
 package com.mistakemap.catalog;
 
+import java.util.List;
+
 public record TeacherQuestionResponse(
         Long id,
         String externalKey,
@@ -14,7 +16,12 @@ public record TeacherQuestionResponse(
         String primaryMisconceptionKey,
         boolean active,
         Long createdBy,
-        Long courseId
+        Long courseId,
+        List<String> options,
+        Long parentQuestionId,
+        Long targetStudentId,
+        boolean generatedByAi,
+        String aiRationale
 ) {
 
     public static TeacherQuestionResponse from(Question question) {
@@ -32,7 +39,12 @@ public record TeacherQuestionResponse(
                 question.getPrimaryMisconceptionKey(),
                 question.isActive(),
                 question.getCreatedBy(),
-                question.getCourseId()
+                question.getCourseId(),
+                question.getOptions(),
+                question.getParentQuestionId(),
+                question.getTargetStudentId(),
+                question.isGeneratedByAi(),
+                question.getAiRationale()
         );
     }
 }

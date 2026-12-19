@@ -42,12 +42,14 @@ public class CourseQuestionController {
         if (student.getCourseId() == null) {
             return List.of();
         }
-        Course course = courseRepository.findById(student.getCourseId()).orElse(null);
-        if (course == null) {
+        if (courseRepository.findById(student.getCourseId()).isEmpty()) {
             return List.of();
         }
         return questionRepository
-                .findActiveForCourse(course.getId(), course.getExam())
+                .findActiveForCourseForStudent(
+                        student.getCourseId(),
+                        student.getId()
+                )
                 .stream()
                 .map(QuestionSummary::from)
                 .toList();
@@ -59,9 +61,9 @@ public class CourseQuestionController {
             HttpServletRequest request
     ) {
         sessionService.currentTeacher(request);
-        Course course = requireCourse(courseId);
+        requireCourse(courseId);
         return questionRepository
-                .findActiveForCourse(course.getId(), course.getExam())
+                .findActiveForCourse(courseId)
                 .stream()
                 .map(TeacherQuestionResponse::from)
                 .toList();

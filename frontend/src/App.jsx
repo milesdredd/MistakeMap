@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import StudentCourseDetail from './StudentCourseDetail'
 import StudentPerformance from './StudentPerformance'
 import StudentProfile from './StudentProfile'
+import TeacherCourseDetail from './TeacherCourseDetail'
 import TeacherCourses from './TeacherCourses'
-import TeacherQuestions from './TeacherQuestions'
+import TeacherOverview from './TeacherOverview'
 import TeacherRankings from './TeacherRankings'
 import TeacherStudents from './TeacherStudents'
 import {
@@ -1513,9 +1514,15 @@ function TeacherWorkspace({ teacher, onUnauthorized }) {
   const [status, setStatus] = useState('loading')
   const [analytics, setAnalytics] = useState(null)
   const [error, setError] = useState(null)
-  const [activeTab, setActiveTab] = useState('students')
+  const [activeTab, setActiveTab] = useState('overview')
+  const [openCourse, setOpenCourse] = useState(null)
   const activeRef = useRef(true)
   const requestRef = useRef(0)
+
+  function selectTab(tab) {
+    setOpenCourse(null)
+    setActiveTab(tab)
+  }
 
   async function loadAnalytics(requestFilters) {
     const requestId = requestRef.current + 1
@@ -1587,17 +1594,26 @@ function TeacherWorkspace({ teacher, onUnauthorized }) {
         <p className="eyebrow">Teacher dashboard</p>
         <h1>Manage questions and review every student</h1>
         <p className="lede lede-compact">
-          Welcome, {teacher.displayName}. Create courses and questions, inspect
-          every subscribed student&apos;s performance dashboard and rankings, and
-          review class-wide misconception trends.
+          Welcome, {teacher.displayName}. Start on Overview to see every course
+          you teach, its completed and remaining time, and its top 3 students.
+          Then inspect students, rankings, courses (with their own question
+          banks) and misconception trends.
         </p>
       </section>
 
       <nav className="dash-tabs" aria-label="Teacher dashboard sections">
         <button
           type="button"
+          className={`dash-tab ${activeTab === 'overview' ? 'dash-tab-active' : ''}`}
+          onClick={() => selectTab('overview')}
+          aria-pressed={activeTab === 'overview'}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
           className={`dash-tab ${activeTab === 'students' ? 'dash-tab-active' : ''}`}
-          onClick={() => setActiveTab('students')}
+          onClick={() => selectTab('students')}
           aria-pressed={activeTab === 'students'}
         >
           Students
@@ -1605,7 +1621,7 @@ function TeacherWorkspace({ teacher, onUnauthorized }) {
         <button
           type="button"
           className={`dash-tab ${activeTab === 'rankings' ? 'dash-tab-active' : ''}`}
-          onClick={() => setActiveTab('rankings')}
+          onClick={() => selectTab('rankings')}
           aria-pressed={activeTab === 'rankings'}
         >
           Rankings
@@ -1613,46 +1629,51 @@ function TeacherWorkspace({ teacher, onUnauthorized }) {
         <button
           type="button"
           className={`dash-tab ${activeTab === 'courses' ? 'dash-tab-active' : ''}`}
-          onClick={() => setActiveTab('courses')}
+          onClick={() => selectTab('courses')}
           aria-pressed={activeTab === 'courses'}
         >
           Courses
         </button>
         <button
           type="button"
-          className={`dash-tab ${activeTab === 'questions' ? 'dash-tab-active' : ''}`}
-          onClick={() => setActiveTab('questions')}
-          aria-pressed={activeTab === 'questions'}
-        >
-          Questions
-        </button>
-        <button
-          type="button"
           className={`dash-tab ${activeTab === 'trends' ? 'dash-tab-active' : ''}`}
-          onClick={() => setActiveTab('trends')}
+          onClick={() => selectTab('trends')}
           aria-pressed={activeTab === 'trends'}
         >
           Misconception trends
         </button>
       </nav>
 
-      {activeTab === 'students' && (
+      {openCourse && (
+        <TeacherCourseDetail
+          course={openCourse}
+          onBack={() => setOpenCourse(null)}
+          onUnauthorized={onUnauthorized}
+          backLabel="Back to overview"
+        />
+      )}
+
+      {!openCourse && activeTab === 'overview' && (
+        <TeacherOverview
+          teacher={teacher}
+          onUnauthorized={onUnauthorized}
+          onOpenCourse={setOpenCourse}
+        />
+      )}
+
+      {!openCourse && activeTab === 'students' && (
         <TeacherStudents onUnauthorized={onUnauthorized} />
       )}
 
-      {activeTab === 'rankings' && (
+      {!openCourse && activeTab === 'rankings' && (
         <TeacherRankings onUnauthorized={onUnauthorized} />
       )}
 
-      {activeTab === 'courses' && (
+      {!openCourse && activeTab === 'courses' && (
         <TeacherCourses onUnauthorized={onUnauthorized} />
       )}
 
-      {activeTab === 'questions' && (
-        <TeacherQuestions onUnauthorized={onUnauthorized} />
-      )}
-
-      {activeTab === 'trends' && (
+      {!openCourse && activeTab === 'trends' && (
         <>
       <section className="card teacher-filter-card" aria-labelledby="teacher-filter-title">
         <div className="card-heading">

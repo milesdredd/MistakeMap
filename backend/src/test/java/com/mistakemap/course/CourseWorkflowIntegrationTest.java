@@ -74,7 +74,8 @@ class CourseWorkflowIntegrationTest {
                                   "startTiming": "2026-12-20T10:00:00Z",
                                   "classTiming": "Mon/Wed 6:00 PM - 7:30 PM",
                                   "examDetails": "Weekly quizzes and a final mock test",
-                                  "detailsMarkdown": "## Course plan\\n\\n- Fractions\\n- Probability\\n\\n**Exam:** final mock"
+                                  "detailsMarkdown": "## Course plan\\n\\n- Fractions\\n- Probability\\n\\n**Exam:** final mock",
+                                  "topics": ["Fractions", "Probability", "Geometry"]
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -85,6 +86,8 @@ class CourseWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.classTiming").value("Mon/Wed 6:00 PM - 7:30 PM"))
                 .andExpect(jsonPath("$.examDetails").value("Weekly quizzes and a final mock test"))
                 .andExpect(jsonPath("$.detailsMarkdown").isNotEmpty())
+                .andExpect(jsonPath("$.topics.length()").value(3))
+                .andExpect(jsonPath("$.topics[0]").value("Fractions"))
                 .andExpect(jsonPath("$.subscribedStudentCount").value(0))
                 .andReturn();
         long courseId = ((Number) JsonPath.read(
@@ -103,12 +106,14 @@ class CourseWorkflowIntegrationTest {
                                   "startTiming": "2026-12-21T10:00:00Z",
                                   "classTiming": "Mon/Wed 6:00 PM - 7:30 PM",
                                   "examDetails": "Weekly quizzes and a final mock test",
-                                  "detailsMarkdown": "## Updated plan"
+                                  "detailsMarkdown": "## Updated plan",
+                                  "topics": ["Fractions", "Probability"]
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.startTiming").isNotEmpty())
-                .andExpect(jsonPath("$.detailsMarkdown").value("## Updated plan"));
+                .andExpect(jsonPath("$.detailsMarkdown").value("## Updated plan"))
+                .andExpect(jsonPath("$.topics.length()").value(2));
 
         mockMvc.perform(get("/api/v1/courses").session(studentSession))
                 .andExpect(status().isOk())
@@ -175,6 +180,23 @@ class CourseWorkflowIntegrationTest {
                                 """))
                 .andExpect(status().isForbidden());
 
+        mockMvc.perform(post("/api/v1/teacher/courses/{courseId}/questions", courseId)
+                        .session(teacherSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "prompt": "Invalid options question",
+                                  "exam": "JEE_ADVANCED",
+                                  "topic": "Fractions",
+                                  "subtopic": "Addition",
+                                  "difficulty": "EASY",
+                                  "options": ["5/6", "1/5", "5/6", "2/3"],
+                                  "correctOptionIndex": 0,
+                                  "explanation": "Duplicates are rejected."
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
         MvcResult questionResult = mockMvc.perform(
                         post("/api/v1/teacher/courses/{courseId}/questions", courseId)
                                 .session(teacherSession)
@@ -186,15 +208,18 @@ class CourseWorkflowIntegrationTest {
                                           "topic": "Fractions",
                                           "subtopic": "Addition",
                                           "difficulty": "EASY",
-                                          "answerType": "EXACT",
-                                          "correctAnswer": "5/6",
+                                          "options": ["5/6", "1/6", "2/5", "1/5"],
+                                          "correctOptionIndex": 0,
                                           "explanation": "Use a common denominator."
                                         }
                                         """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.courseId").value(courseId))
                 .andExpect(jsonPath("$.exam").value("JEE_ADVANCED"))
+                .andExpect(jsonPath("$.answerType").value("MCQ"))
                 .andExpect(jsonPath("$.correctAnswer").value("5/6"))
+                .andExpect(jsonPath("$.options.length()").value(4))
+                .andExpect(jsonPath("$.options[0]").value("5/6"))
                 .andReturn();
         long courseQuestionId = ((Number) JsonPath.read(
                 questionResult.getResponse().getContentAsString(), "$.id"
@@ -204,13 +229,35 @@ class CourseWorkflowIntegrationTest {
                         .session(teacherSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(courseQuestionId))
-                .andExpect(jsonPath("$[0].correctAnswer").value("5/6"));
+                .andExpect(jsonPath("$[0].correctAnswer").value("5/6"))
+                .andExpect(jsonPath("$[0].options.length()").value(4));
 
         mockMvc.perform(get("/api/v1/students/me/course/questions").session(studentSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(courseQuestionId))
                 .andExpect(jsonPath("$[0].prompt").value("What is 1/2 + 1/3?"))
+                .andExpect(jsonPath("$[0].answerType").value("MCQ"))
+                .andExpect(jsonPath("$[0].options.length()").value(4))
+                .andExpect(jsonPath("$[0].options[0]").value("5/6"))
                 .andExpect(jsonPath("$[0].correctAnswer").doesNotExist());
+
+        mockMvc.perform(post("/api/v1/attempts")
+                        .session(studentSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "questionId": %d,
+                                  "answer": "5/6",
+                                  "reasoning": "I used a common denominator of 6.",
+                                  "confidence": 4,
+                                  "timeTakenSeconds": 18
+                                }
+                                """.formatted(courseQuestionId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.correct").value(true))
+                .andExpect(jsonPath("$.confidence").value(4))
+                .andExpect(jsonPath("$.reasoning")
+                        .value("I used a common denominator of 6."));
 
         mockMvc.perform(get("/api/v1/teacher/courses/{courseId}/questions", courseId)
                         .session(studentSession))

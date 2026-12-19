@@ -4,8 +4,10 @@ import com.mistakemap.auth.AppUser;
 import com.mistakemap.course.Course;
 import com.mistakemap.course.CourseRepository;
 import com.mistakemap.web.ApiException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -72,6 +74,58 @@ public class TeacherQuestionService {
             answerType = DEFAULT_ANSWER_TYPE;
         }
 
+        String correctAnswer = requireTrimmed(request.correctAnswer());
+        String optionA = null;
+        String optionB = null;
+        String optionC = null;
+        String optionD = null;
+        if (request.options() != null) {
+            List<String> rawOptions = request.options();
+            if (rawOptions.size() != 4) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Multiple-choice questions need exactly 4 options"
+                );
+            }
+            List<String> normalizedOptions = rawOptions.stream()
+                    .map(value -> value == null ? "" : value.strip())
+                    .toList();
+            if (normalizedOptions.stream().anyMatch(String::isEmpty)) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "All 4 options are required"
+                );
+            }
+            Set<String> uniqueOptions = new HashSet<>();
+            for (String value : normalizedOptions) {
+                uniqueOptions.add(value.toUpperCase(Locale.ROOT));
+            }
+            if (uniqueOptions.size() != 4) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Options must be different from one another"
+                );
+            }
+            Integer correctIndex = request.correctOptionIndex();
+            if (correctIndex == null || correctIndex < 0 || correctIndex > 3) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Choose one correct option (index 0-3)"
+                );
+            }
+            optionA = normalizedOptions.get(0);
+            optionB = normalizedOptions.get(1);
+            optionC = normalizedOptions.get(2);
+            optionD = normalizedOptions.get(3);
+            correctAnswer = normalizedOptions.get(correctIndex);
+            answerType = "MCQ";
+        } else if (correctAnswer.isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "Correct answer is required"
+            );
+        }
+
         Question question = new Question(
                 "teacher-" + UUID.randomUUID(),
                 exam,
@@ -80,12 +134,20 @@ public class TeacherQuestionService {
                 requireTrimmed(request.difficulty()).toUpperCase(Locale.ROOT),
                 requireTrimmed(request.prompt()),
                 answerType.toUpperCase(Locale.ROOT),
-                requireTrimmed(request.correctAnswer()),
+                correctAnswer,
                 requireTrimmed(request.explanation()),
                 misconception.getKey(),
                 true,
                 teacher.getId(),
-                course == null ? null : course.getId()
+                course == null ? null : course.getId(),
+                optionA,
+                optionB,
+                optionC,
+                optionD,
+                null,
+                null,
+                false,
+                null
         );
         question.addTargetMisconception(misconception);
         questionRepository.save(question);

@@ -32,8 +32,8 @@ public class TeacherCourseController {
 
     @GetMapping
     public List<CourseResponse> listCourses(HttpServletRequest request) {
-        sessionService.currentTeacher(request);
-        return courseService.listTeacherCourses();
+        AppUser teacher = sessionService.currentTeacher(request);
+        return courseService.listTeacherCourses(teacher);
     }
 
     @PostMapping

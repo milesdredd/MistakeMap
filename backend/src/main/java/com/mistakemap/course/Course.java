@@ -40,6 +40,9 @@ public class Course {
     @Column(name = "details_markdown", columnDefinition = "TEXT")
     private String detailsMarkdown;
 
+    @Column(name = "topics", columnDefinition = "TEXT")
+    private String topicsText;
+
     @Column(name = "created_by", nullable = false)
     private Long createdBy;
 
@@ -58,6 +61,7 @@ public class Course {
             String classTiming,
             String examDetails,
             String detailsMarkdown,
+            String topicsText,
             Long createdBy,
             Instant createdAt
     ) {
@@ -69,6 +73,7 @@ public class Course {
         this.classTiming = classTiming;
         this.examDetails = examDetails;
         this.detailsMarkdown = detailsMarkdown;
+        this.topicsText = topicsText;
         this.createdBy = createdBy;
         this.createdAt = createdAt;
     }
@@ -82,7 +87,8 @@ public class Course {
             java.time.Instant startTiming,
             String classTiming,
             String examDetails,
-            String detailsMarkdown
+            String detailsMarkdown,
+            String topicsText
     ) {
         this.name = name;
         this.description = description;
@@ -92,6 +98,7 @@ public class Course {
         this.classTiming = classTiming;
         this.examDetails = examDetails;
         this.detailsMarkdown = detailsMarkdown;
+        this.topicsText = topicsText;
     }
 
     public Long getId() {
@@ -128,6 +135,10 @@ public class Course {
 
     public String getDetailsMarkdown() {
         return detailsMarkdown;
+    }
+
+    public String getTopicsText() {
+        return topicsText;
     }
 
     public Long getCreatedBy() {

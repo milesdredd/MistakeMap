@@ -16,6 +16,7 @@ const EMPTY_FORM = {
   classTiming: '',
   examDetails: '',
   detailsMarkdown: '',
+  topics: '',
 }
 
 function messageFor(error, fallback) {
@@ -125,6 +126,7 @@ function TeacherCourses({ onUnauthorized }) {
       classTiming: course.classTiming || '',
       examDetails: course.examDetails || '',
       detailsMarkdown: course.detailsMarkdown || '',
+      topics: Array.isArray(course.topics) ? course.topics.join('\n') : '',
     })
     setSubmitError(null)
     setNotice('')
@@ -142,6 +144,10 @@ function TeacherCourses({ onUnauthorized }) {
     try {
       const payload = {
         ...form,
+        topics: form.topics
+          .split(/[\n,]+/)
+          .map((topic) => topic.trim())
+          .filter(Boolean),
         startTiming: form.startTiming
           ? new Date(form.startTiming).toISOString()
           : null,
@@ -260,6 +266,23 @@ function TeacherCourses({ onUnauthorized }) {
                 disabled={submitting}
                 placeholder="One-line summary shown to students."
               />
+            </div>
+
+            <div className="field">
+              <label htmlFor="course-topics">Topics (optional)</label>
+              <textarea
+                id="course-topics"
+                rows="3"
+                value={form.topics}
+                onChange={(event) => setField('topics', event.target.value)}
+                disabled={submitting}
+                placeholder={'Fractions\nProbability\nGeometry'}
+              />
+              <span className="form-hint">
+                Add multiple topics, one per line or separated by commas.
+                Students and teachers can see these topics, and teachers can
+                pick them when creating questions.
+              </span>
             </div>
 
             <div className="question-form-row">
@@ -453,6 +476,15 @@ function TeacherCourses({ onUnauthorized }) {
                 </div>
                 {course.description && (
                   <p className="form-hint">{course.description}</p>
+                )}
+                {Array.isArray(course.topics) && course.topics.length > 0 && (
+                  <div className="topic-chip-list">
+                    {course.topics.map((topic) => (
+                      <span className="meta-tag meta-tag-accent" key={topic}>
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
                 )}
                 {course.examDetails && (
                   <p className="form-hint">

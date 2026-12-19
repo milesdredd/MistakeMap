@@ -1,6 +1,7 @@
 package com.mistakemap.course;
 
 import java.time.Instant;
+import java.util.List;
 
 public record CourseResponse(
         Long id,
@@ -12,12 +13,17 @@ public record CourseResponse(
         String classTiming,
         String examDetails,
         String detailsMarkdown,
+        List<String> topics,
         Long createdBy,
         Instant createdAt,
         long subscribedStudentCount
 ) {
 
-    public static CourseResponse from(Course course, long subscribedStudentCount) {
+    public static CourseResponse from(
+            Course course,
+            List<String> topics,
+            long subscribedStudentCount
+    ) {
         return new CourseResponse(
                 course.getId(),
                 course.getName(),
@@ -28,6 +34,7 @@ public record CourseResponse(
                 course.getClassTiming(),
                 course.getExamDetails(),
                 course.getDetailsMarkdown(),
+                topics == null ? List.of() : topics,
                 course.getCreatedBy(),
                 course.getCreatedAt(),
                 subscribedStudentCount

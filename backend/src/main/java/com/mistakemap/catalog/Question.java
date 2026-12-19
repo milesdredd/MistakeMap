@@ -11,6 +11,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -60,6 +61,30 @@ public class Question {
     @Column(name = "course_id")
     private Long courseId;
 
+    @Column(name = "option_a", length = 1000)
+    private String optionA;
+
+    @Column(name = "option_b", length = 1000)
+    private String optionB;
+
+    @Column(name = "option_c", length = 1000)
+    private String optionC;
+
+    @Column(name = "option_d", length = 1000)
+    private String optionD;
+
+    @Column(name = "parent_question_id")
+    private Long parentQuestionId;
+
+    @Column(name = "target_student_id")
+    private Long targetStudentId;
+
+    @Column(name = "generated_by_ai", nullable = false)
+    private boolean generatedByAi;
+
+    @Column(name = "ai_rationale", columnDefinition = "TEXT")
+    private String aiRationale;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "question_misconception",
@@ -84,7 +109,15 @@ public class Question {
             String primaryMisconceptionKey,
             boolean active,
             Long createdBy,
-            Long courseId
+            Long courseId,
+            String optionA,
+            String optionB,
+            String optionC,
+            String optionD,
+            Long parentQuestionId,
+            Long targetStudentId,
+            boolean generatedByAi,
+            String aiRationale
     ) {
         this.externalKey = externalKey;
         this.exam = exam;
@@ -99,6 +132,14 @@ public class Question {
         this.active = active;
         this.createdBy = createdBy;
         this.courseId = courseId;
+        this.optionA = optionA;
+        this.optionB = optionB;
+        this.optionC = optionC;
+        this.optionD = optionD;
+        this.parentQuestionId = parentQuestionId;
+        this.targetStudentId = targetStudentId;
+        this.generatedByAi = generatedByAi;
+        this.aiRationale = aiRationale;
     }
 
     public Long getId() {
@@ -155,6 +196,34 @@ public class Question {
 
     public Long getCourseId() {
         return courseId;
+    }
+
+    public Long getParentQuestionId() {
+        return parentQuestionId;
+    }
+
+    public Long getTargetStudentId() {
+        return targetStudentId;
+    }
+
+    public boolean isGeneratedByAi() {
+        return generatedByAi;
+    }
+
+    public String getAiRationale() {
+        return aiRationale;
+    }
+
+    public List<String> getOptions() {
+        if (optionA == null && optionB == null && optionC == null && optionD == null) {
+            return List.of();
+        }
+        return List.of(
+                optionA == null ? "" : optionA,
+                optionB == null ? "" : optionB,
+                optionC == null ? "" : optionC,
+                optionD == null ? "" : optionD
+        );
     }
 
     public Set<MisconceptionCatalog> getTargetMisconceptions() {

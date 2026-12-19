@@ -1,5 +1,7 @@
 package com.mistakemap.catalog;
 
+import java.util.List;
+
 public record QuestionSummary(
         Long id,
         String prompt,
@@ -7,7 +9,9 @@ public record QuestionSummary(
         String topic,
         String subtopic,
         String difficulty,
-        String answerType
+        String answerType,
+        List<String> options,
+        boolean generatedByAi
 ) {
 
     public static QuestionSummary from(Question question) {
@@ -18,7 +22,9 @@ public record QuestionSummary(
                 question.getTopic(),
                 question.getSubtopic(),
                 question.getDifficulty(),
-                question.getAnswerType()
+                question.getAnswerType(),
+                question.getOptions(),
+                question.isGeneratedByAi()
         );
     }
 }
