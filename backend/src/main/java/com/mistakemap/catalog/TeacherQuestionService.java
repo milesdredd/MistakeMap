@@ -3,6 +3,7 @@ package com.mistakemap.catalog;
 import com.mistakemap.ai.AiQuestionService;
 import com.mistakemap.auth.AppUser;
 import com.mistakemap.course.Course;
+import com.mistakemap.course.CourseRepository;
 import com.mistakemap.course.CourseService;
 import com.mistakemap.web.ApiException;
 import java.util.HashSet;
