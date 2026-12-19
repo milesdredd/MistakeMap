@@ -155,3 +155,81 @@ export function getTeacherMisconceptionAnalytics({ topic, exam } = {}) {
     `/api/v1/teacher/analytics/misconceptions${buildQuery({ topic, exam })}`,
   )
 }
+
+export function getMyPerformance() {
+  return request('/api/v1/students/me/performance')
+}
+
+export function listTeacherQuestions() {
+  return request('/api/v1/teacher/questions')
+}
+
+export function createTeacherQuestion(payload) {
+  return request('/api/v1/teacher/questions', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function getTeacherStudents() {
+  return request('/api/v1/teacher/students')
+}
+
+export function getTeacherStudentPerformance(studentId) {
+  return request(
+    `/api/v1/teacher/students/${encodeURIComponent(String(studentId))}/performance`,
+  )
+}
+
+export function listCourses() {
+  return request('/api/v1/courses')
+}
+
+export function getMyProfile() {
+  return request('/api/v1/students/me/profile')
+}
+
+export function assignMyCourse(courseId) {
+  return request('/api/v1/students/me/course', {
+    method: 'PUT',
+    body: { courseId },
+  })
+}
+
+export function listTeacherCourses() {
+  return request('/api/v1/teacher/courses')
+}
+
+export function createTeacherCourse(payload) {
+  return request('/api/v1/teacher/courses', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function updateTeacherCourse(courseId, payload) {
+  return request(`/api/v1/teacher/courses/${encodeURIComponent(String(courseId))}`, {
+    method: 'PUT',
+    body: payload,
+  })
+}
+
+export function getMyCourseQuestions() {
+  return request('/api/v1/students/me/course/questions')
+}
+
+export function listTeacherCourseQuestions(courseId) {
+  return request(
+    `/api/v1/teacher/courses/${encodeURIComponent(String(courseId))}/questions`,
+  )
+}
+
+export function createTeacherCourseQuestion(courseId, payload) {
+  return request(
+    `/api/v1/teacher/courses/${encodeURIComponent(String(courseId))}/questions`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  )
+}

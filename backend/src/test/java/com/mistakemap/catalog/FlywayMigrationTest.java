@@ -43,11 +43,12 @@ class FlywayMigrationTest {
     @Test
     void migrationsApplyAndSeedCatalogAndQuestions() throws Exception {
         try (Connection connection = connection()) {
-            assertThat(count(connection, "flyway_schema_history")).isEqualTo(7);
-            assertThat(count(connection, "misconception_catalog")).isEqualTo(8);
+            assertThat(count(connection, "flyway_schema_history")).isEqualTo(12);
+            assertThat(count(connection, "misconception_catalog")).isEqualTo(9);
             assertThat(count(connection, "question")).isEqualTo(8);
             assertThat(count(connection, "question_misconception")).isEqualTo(10);
             assertThat(count(connection, "app_user")).isEqualTo(3);
+            assertThat(count(connection, "course")).isZero();
             assertThat(count(connection, "attempt")).isZero();
             assertThat(count(connection, "student_misconception")).isZero();
             assertThat(count(connection, "mastery_event")).isZero();

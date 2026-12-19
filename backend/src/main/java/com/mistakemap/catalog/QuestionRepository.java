@@ -11,6 +11,27 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     Optional<Question> findByExternalKey(String externalKey);
 
+    List<Question> findAllByOrderByIdDesc();
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (
+                q.courseId = :courseId
+                OR (
+                  q.courseId IS NULL
+                  AND q.createdBy IS NOT NULL
+                  AND LOWER(q.exam) = LOWER(:exam)
+                )
+              )
+            ORDER BY q.id ASC
+            """)
+    List<Question> findActiveForCourse(
+            @Param("courseId") Long courseId,
+            @Param("exam") String exam
+    );
+
     long countByActiveTrue();
 
     @Query("SELECT q FROM Question q WHERE q.active = true ORDER BY q.id ASC")
