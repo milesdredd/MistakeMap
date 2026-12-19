@@ -223,6 +223,7 @@ public class AiQuestionService {
                 baseQuestion.getId(),
                 context.studentId(),
                 true,
+                false,
                 draft.rationale()
         );
         variant.addTargetMisconception(misconception);

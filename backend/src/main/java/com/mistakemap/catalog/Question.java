@@ -82,6 +82,9 @@ public class Question {
     @Column(name = "generated_by_ai", nullable = false)
     private boolean generatedByAi;
 
+    @Column(name = "student_only", nullable = false)
+    private boolean studentOnly;
+
     @Column(name = "ai_rationale", columnDefinition = "TEXT")
     private String aiRationale;
 
@@ -117,6 +120,7 @@ public class Question {
             Long parentQuestionId,
             Long targetStudentId,
             boolean generatedByAi,
+            boolean studentOnly,
             String aiRationale
     ) {
         this.externalKey = externalKey;
@@ -139,6 +143,7 @@ public class Question {
         this.parentQuestionId = parentQuestionId;
         this.targetStudentId = targetStudentId;
         this.generatedByAi = generatedByAi;
+        this.studentOnly = studentOnly;
         this.aiRationale = aiRationale;
     }
 
@@ -208,6 +213,10 @@ public class Question {
 
     public boolean isGeneratedByAi() {
         return generatedByAi;
+    }
+
+    public boolean isStudentOnly() {
+        return studentOnly;
     }
 
     public String getAiRationale() {

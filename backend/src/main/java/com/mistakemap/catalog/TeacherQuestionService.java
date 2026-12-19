@@ -169,6 +169,7 @@ public class TeacherQuestionService {
                 null,
                 null,
                 false,
+                false,
                 null
         );
         question.addTargetMisconception(misconception);

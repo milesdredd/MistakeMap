@@ -234,3 +234,20 @@ export function generateAiQuestionVariant(courseId, questionId, studentId) {
     },
   )
 }
+
+export function getPracticeWeaknesses() {
+  return request('/api/v1/students/me/practice/weaknesses')
+}
+
+export function generatePracticeQuestions(count = 3) {
+  return request(`/api/v1/students/me/practice/generate?count=${count}`, {
+    method: 'POST',
+  })
+}
+
+export function markPracticeSolved(questionId) {
+  return request(
+    `/api/v1/students/me/practice/${encodeURIComponent(String(questionId))}/solved`,
+    { method: 'POST' },
+  )
+}
