@@ -198,6 +198,7 @@ class AttemptEligibilityIntegrationTest {
                 null,
                 targetStudentId,
                 false,
+                false,
                 null
         );
         return questionRepository.saveAndFlush(question).getId();
