@@ -1,4 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import StudentCourseDetail from './StudentCourseDetail'
+import StudentPerformance from './StudentPerformance'
+import StudentProfile from './StudentProfile'
+import TeacherCourses from './TeacherCourses'
+import TeacherQuestions from './TeacherQuestions'
+import TeacherRankings from './TeacherRankings'
+import TeacherStudents from './TeacherStudents'
 import {
   confirmAnalysis,
   demoLogin,
@@ -6,6 +13,7 @@ import {
   getAttempt,
   getHealth,
   getMe,
+  getMyProfile,
   getMemoryBriefing,
   getTeacherMisconceptionAnalytics,
   listAdaptiveQuestions,
@@ -701,19 +709,225 @@ function AttemptResult({
   )
 }
 
+function parseDurationDays(value) {
+  if (!value) {
+    return null
+  }
+  const text = String(value).trim()
+  const match = text.match(
+    /(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|days?|d|weeks?|w|months?|mo|years?|y)\b/i,
+  )
+  if (!match) {
+    const numeric = Number(text)
+    return Number.isFinite(numeric) && numeric > 0 ? numeric : null
+  }
+  const amount = Number(match[1])
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return null
+  }
+  const unit = match[2].toLowerCase()
+  if (unit.startsWith('h')) {
+    return amount / 24
+  }
+  if (unit.startsWith('d')) {
+    return amount
+  }
+  if (unit.startsWith('w')) {
+    return amount * 7
+  }
+  if (unit === 'mo' || unit.startsWith('month')) {
+    return amount * 30
+  }
+  if (unit.startsWith('m')) {
+    return amount * 30
+  }
+  if (unit.startsWith('y')) {
+    return amount * 365
+  }
+  return null
+}
+
+function formatDurationMs(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) {
+    return '0 days'
+  }
+  const hours = ms / 3600000
+  if (hours < 24) {
+    return `${hours.toFixed(1)} hours`
+  }
+  const days = ms / 86400000
+  if (days >= 14) {
+    return `${(days / 7).toFixed(1)} weeks`
+  }
+  return `${days.toFixed(1)} days`
+}
+
+function formatCourseDateTime(value) {
+  if (!value) {
+    return ''
+  }
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return String(value)
+  }
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function CourseProgress({ course, onChooseCourse, onOpenCourse }) {
+  const durationDays = course ? parseDurationDays(course.duration) : null
+  const startDate = course?.startTiming ? new Date(course.startTiming) : null
+  const hasValidStart = startDate && !Number.isNaN(startDate.getTime())
+  const hasSchedule = Boolean(course && hasValidStart && durationDays)
+
+  let completedPercent = 0
+  let remainingPercent = 100
+  let completedMs = 0
+  let remainingMs = 0
+  let totalMs = 0
+  let state = 'in-progress'
+
+  if (hasSchedule) {
+    totalMs = durationDays * 86400000
+    const now = Date.now()
+    const startMs = startDate.getTime()
+    const endMs = startMs + totalMs
+    completedMs = Math.min(Math.max(now - startMs, 0), totalMs)
+    remainingMs = Math.max(endMs - now, 0)
+    completedPercent = (completedMs / totalMs) * 100
+    remainingPercent = (remainingMs / totalMs) * 100
+    if (now < startMs) {
+      state = 'upcoming'
+    } else if (now >= endMs) {
+      state = 'completed'
+    }
+  }
+
+  return (
+    <section className="card course-progress-card" aria-labelledby="course-progress-title">
+      <div className="card-heading">
+        <div>
+          <p className="eyebrow">Course progress</p>
+          <h2 id="course-progress-title">
+            {course ? (
+              <button
+                type="button"
+                className="course-link"
+                onClick={onOpenCourse}
+              >
+                {course.name}
+              </button>
+            ) : (
+              'No course selected'
+            )}
+          </h2>
+        </div>
+        {course && (
+          <div className="course-heading-actions">
+            <span className="count-chip">{course.exam}</span>
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={onOpenCourse}
+            >
+              Open course
+            </button>
+          </div>
+        )}
+      </div>
+
+      {!course && (
+        <div className="state-block state-empty state-compact">
+          <strong>Choose a course to see your progress.</strong>
+          <p>
+            Open your profile to subscribe to a teacher-created course and see
+            its questions and your performance.
+          </p>
+          <button type="button" className="button button-primary" onClick={onChooseCourse}>
+            Choose a course
+          </button>
+        </div>
+      )}
+
+      {course && !hasSchedule && (
+        <div className="state-block state-warning state-compact">
+          <strong>Course schedule is not complete yet.</strong>
+          <p>
+            Your teacher needs to set a valid course start timing and a duration
+            such as “12 weeks” or “90 days” to calculate completed and remaining
+            time.
+          </p>
+        </div>
+      )}
+
+      {hasSchedule && (
+        <>
+          <div className="progress-metric-grid">
+            <div className="perf-metric">
+              <span className="perf-metric-label">Completed</span>
+              <strong>{completedPercent.toFixed(1)}%</strong>
+              <span className="form-hint">
+                {formatDurationMs(completedMs)} of {formatDurationMs(totalMs)}
+              </span>
+            </div>
+            <div className="perf-metric">
+              <span className="perf-metric-label">Time remaining</span>
+              <strong>{formatDurationMs(remainingMs)}</strong>
+              <span className="form-hint">
+                {state === 'upcoming'
+                  ? `Starts ${formatCourseDateTime(course.startTiming)}`
+                  : state === 'completed'
+                    ? 'Course window ended'
+                    : `${remainingPercent.toFixed(1)}% of course time left`}
+              </span>
+            </div>
+          </div>
+
+          <div className="course-progress-track" role="img" aria-label={`Course ${completedPercent.toFixed(1)}% complete`}>
+            <span
+              className="course-progress-fill"
+              style={{ width: `${completedPercent}%` }}
+            />
+          </div>
+
+          <p className="form-hint">
+            Started {formatCourseDateTime(course.startTiming)} · Duration{' '}
+            {course.duration}
+            {state === 'upcoming'
+              ? ' · Course has not started yet.'
+              : state === 'completed'
+                ? ' · Course duration finished.'
+                : ''}
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
 function StudentWorkspace({ student, onUnauthorized }) {
   const [filters, setFilters] = useState({
-    exam: '',
     topic: '',
     limit: String(DEFAULT_LIMIT),
   })
   const [appliedFilters, setAppliedFilters] = useState({
-    exam: '',
     topic: '',
     limit: DEFAULT_LIMIT,
   })
+  const [profileState, setProfileState] = useState({
+    status: 'loading',
+    data: null,
+    error: null,
+  })
   const [filterError, setFilterError] = useState('')
-  const [adaptiveStatus, setAdaptiveStatus] = useState('loading')
+  const [adaptiveStatus, setAdaptiveStatus] = useState('idle')
+  const [activeTab, setActiveTab] = useState('dashboard')
+  const [openCourse, setOpenCourse] = useState(false)
   const [adaptiveError, setAdaptiveError] = useState(null)
   const [eligibleQuestions, setEligibleQuestions] = useState([])
   const [activeQuestion, setActiveQuestion] = useState(null)
@@ -909,45 +1123,52 @@ function StudentWorkspace({ student, onUnauthorized }) {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false
+  const handleProfileChange = useCallback((profile) => {
+    setProfileState({ status: 'success', data: profile, error: null })
+  }, [])
 
-    async function loadInitial() {
-      try {
-        const data = await listAdaptiveQuestions(appliedFilters)
-        if (cancelled) {
-          return
-        }
-        const questions = Array.isArray(data) ? data : []
-        setEligibleQuestions(questions)
-        setAdaptiveStatus('success')
-        if (questions.length > 0) {
-          openedAtRef.current = Date.now()
-          setElapsedSeconds(0)
-          setQuestionVersion(1)
-          setActiveQuestion(questions[0])
-          setDraft(emptyDraft())
-        }
-      } catch (error) {
-        if (cancelled) {
-          return
-        }
-        if (error?.status === 401) {
-          onUnauthorized()
-          return
-        }
-        setAdaptiveError(error)
-        setAdaptiveStatus('error')
+  const loadProfile = useCallback(async () => {
+    setProfileState((previous) => ({
+      status: 'loading',
+      data: previous.data,
+      error: null,
+    }))
+    try {
+      const profile = await getMyProfile()
+      if (!activeRef.current) {
+        return
       }
+      setProfileState({ status: 'success', data: profile, error: null })
+    } catch (error) {
+      if (!activeRef.current) {
+        return
+      }
+      if (error?.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setProfileState({ status: 'error', data: null, error })
     }
+  }, [onUnauthorized])
 
-    loadInitial()
-    return () => {
-      cancelled = true
-    }
-    // The initial load intentionally runs once for the mounted student workspace.
+  useEffect(() => {
+    loadProfile()
+    // Load the student profile once when the workspace mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const currentCourseId = profileState.data?.currentCourse?.id ?? null
+  const currentCourse = profileState.data?.currentCourse || null
+  const hasCourse = currentCourseId != null
+
+  useEffect(() => {
+    // Practice questions were removed from the student dashboard; keep the
+    // adaptive state idle so no practice requests are made.
+    setEligibleQuestions([])
+    setActiveQuestion(null)
+    setCurrentAttempt(null)
+    setAdaptiveStatus('idle')
+  }, [currentCourseId])
 
   useEffect(() => {
     if (!activeQuestion || currentAttempt) {
@@ -978,7 +1199,6 @@ function StudentWorkspace({ student, onUnauthorized }) {
     }
     setFilterError('')
     const nextFilters = {
-      exam: filters.exam.trim(),
       topic: filters.topic.trim(),
       limit: limitValue,
     }
@@ -1219,410 +1439,70 @@ function StudentWorkspace({ student, onUnauthorized }) {
     <div className="workspace">
       <section className="workspace-intro">
         <p className="eyebrow">Student workspace</p>
-        <h1>Practise with memory-informed questions</h1>
+        <h1>Track your course and performance</h1>
         <p className="lede lede-compact">
-          Welcome, {student.displayName}. Submit an answer with your reasoning,
-          confirm a proposed misconception when an answer is incorrect, and request
-          a memory briefing when you want to see what the backend recalls.
+          Welcome, {student.displayName}. See how much of your course is done,
+          review your own performance, and open your course to browse the
+          questions your teachers have added. Choose or change your course from
+          your profile.
         </p>
       </section>
 
-      <div className="workspace-grid">
-        <section className="card practice-card" aria-labelledby="practice-title">
-          <div className="card-heading">
-            <div>
-              <p className="eyebrow">Adaptive practice</p>
-              <h2 id="practice-title">Your next question</h2>
-            </div>
-            <span className="count-chip">
-              {eligibleQuestions.length} eligible
-            </span>
-          </div>
+      <nav className="dash-tabs student-tabs" aria-label="Student dashboard sections">
+        <button
+          type="button"
+          className={`dash-tab ${activeTab === 'dashboard' ? 'dash-tab-active' : ''}`}
+          onClick={() => setActiveTab('dashboard')}
+          aria-pressed={activeTab === 'dashboard'}
+        >
+          Dashboard
+        </button>
+        <button
+          type="button"
+          className={`dash-tab ${activeTab === 'profile' ? 'dash-tab-active' : ''}`}
+          onClick={() => setActiveTab('profile')}
+          aria-pressed={activeTab === 'profile'}
+        >
+          My profile
+        </button>
+      </nav>
 
-          <form
-            className="filters-form"
-            onSubmit={handleFilterSubmit}
-            aria-label="Adaptive question filters"
-          >
-            <div className="field">
-              <label htmlFor="filter-exam">Exam filter</label>
-              <input
-                id="filter-exam"
-                type="text"
-                value={filters.exam}
-                onChange={(event) =>
-                  setFilters((previous) => ({
-                    ...previous,
-                    exam: event.target.value,
-                  }))
-                }
-                placeholder="e.g. JEE_ADVANCED"
-                autoComplete="off"
+      {activeTab === 'dashboard' && (
+        <>
+          {openCourse && currentCourse ? (
+            <StudentCourseDetail
+              course={currentCourse}
+              onBack={() => setOpenCourse(false)}
+              onUnauthorized={onUnauthorized}
+            />
+          ) : (
+            <>
+              <CourseProgress
+                course={currentCourse}
+                onChooseCourse={() => setActiveTab('profile')}
+                onOpenCourse={() => setOpenCourse(true)}
               />
-            </div>
-            <div className="field">
-              <label htmlFor="filter-topic">Topic filter</label>
-              <input
-                id="filter-topic"
-                type="text"
-                value={filters.topic}
-                onChange={(event) =>
-                  setFilters((previous) => ({
-                    ...previous,
-                    topic: event.target.value,
-                  }))
-                }
-                placeholder="e.g. Arithmetic"
-                autoComplete="off"
-              />
-            </div>
-            <div className="field field-narrow">
-              <label htmlFor="filter-limit">Limit</label>
-              <input
-                id="filter-limit"
-                type="number"
-                min="1"
-                max="50"
-                step="1"
-                value={filters.limit}
-                onChange={(event) =>
-                  setFilters((previous) => ({
-                    ...previous,
-                    limit: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <button
-              className="button button-secondary"
-              type="submit"
-              disabled={
-                adaptiveStatus === 'loading' ||
-                submitState.status === 'submitting' ||
-                confirmState.status === 'submitting'
-              }
-            >
-              {adaptiveStatus === 'loading' ? 'Loading…' : 'Load adaptive set'}
-            </button>
-          </form>
-          {filterError && (
-            <p className="form-error" role="alert">
-              {filterError}
-            </p>
+              <StudentPerformance onUnauthorized={onUnauthorized} />
+            </>
           )}
+        </>
+      )}
 
-          {adaptiveStatus === 'loading' && !activeQuestion && (
-            <div className="state-block state-loading" role="status">
-              <span className="spinner" aria-hidden="true" />
-              Loading adaptive questions…
-            </div>
-          )}
-
-          {adaptiveStatus === 'error' && !activeQuestion && (
-            <div className="state-block state-error" role="alert">
-              <strong>Could not load adaptive questions.</strong>
-              <p>{messageFor(adaptiveError, 'Please try again.')}</p>
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={() =>
-                  loadAdaptive({ resetQuestion: true, filters: appliedFilters })
-                }
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {adaptiveStatus === 'success' &&
-            !activeQuestion &&
-            eligibleQuestions.length === 0 && (
-              <div className="state-block state-empty">
-                <strong>No eligible questions under these filters.</strong>
-                <p>
-                  Try clearing or widening the exam and topic filters, then load
-                  again.
-                </p>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() =>
-                    loadAdaptive({ resetQuestion: true, filters: appliedFilters })
-                  }
-                >
-                  Check again
-                </button>
-              </div>
-            )}
-
-          {activeQuestion && (
-            <div className="question-panel">
-              {adaptiveStatus === 'error' && (
-                <div className="inline-notice inline-notice-warning" role="status">
-                  <span>
-                    Eligible question list could not be refreshed:{' '}
-                    {messageFor(adaptiveError, 'please retry.')}
-                  </span>
-                  <button
-                    className="button button-small button-ghost"
-                    type="button"
-                    onClick={() =>
-                      loadAdaptive({ resetQuestion: false, filters: appliedFilters })
-                    }
-                  >
-                    Retry refresh
-                  </button>
-                </div>
-              )}
-
-              <div className="question-toolbar">
-                <div className="meta-tags">
-                  <span className="meta-tag">Question #{activeQuestion.id}</span>
-                  <span className="meta-tag">{activeQuestion.exam}</span>
-                  <span className="meta-tag">{activeQuestion.topic}</span>
-                  <span className="meta-tag">{activeQuestion.subtopic}</span>
-                  <span className="meta-tag">{activeQuestion.difficulty}</span>
-                  <span className="meta-tag">{activeQuestion.answerType}</span>
-                </div>
-                <span className="timer-pill">
-                  Time on question:{' '}
-                  {currentAttempt
-                    ? `${currentAttempt.timeTakenSeconds}s`
-                    : `${elapsedSeconds}s`}
-                </span>
-              </div>
-
-              <h3 className="question-prompt">{activeQuestion.prompt}</h3>
-
-              {!currentAttempt ? (
-                <form className="attempt-form" onSubmit={handleSubmitAttempt}>
-                  <div className="field">
-                    <label htmlFor="attempt-answer">Answer</label>
-                    <input
-                      id="attempt-answer"
-                      name="answer"
-                      type="text"
-                      value={draft.answer}
-                      onChange={(event) =>
-                        setDraft((previous) => ({
-                          ...previous,
-                          answer: event.target.value,
-                        }))
-                      }
-                      maxLength={1000}
-                      required
-                      disabled={submitting}
-                      placeholder="Enter your exact answer"
-                      autoComplete="off"
-                    />
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="attempt-reasoning">Reasoning</label>
-                    <textarea
-                      id="attempt-reasoning"
-                      name="reasoning"
-                      rows="4"
-                      value={draft.reasoning}
-                      onChange={(event) =>
-                        setDraft((previous) => ({
-                          ...previous,
-                          reasoning: event.target.value,
-                        }))
-                      }
-                      maxLength={4000}
-                      required
-                      disabled={submitting}
-                      placeholder="Explain how you got your answer."
-                    />
-                  </div>
-
-                  <div className="attempt-form-row">
-                    <div className="field field-narrow">
-                      <label htmlFor="attempt-confidence">Confidence (1–5)</label>
-                      <select
-                        id="attempt-confidence"
-                        value={draft.confidence}
-                        onChange={(event) =>
-                          setDraft((previous) => ({
-                            ...previous,
-                            confidence: Number(event.target.value),
-                          }))
-                        }
-                        disabled={submitting}
-                      >
-                        {CONFIDENCE_OPTIONS.map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <button
-                      className="button button-primary"
-                      type="submit"
-                      disabled={submitting || adaptiveStatus === 'loading'}
-                    >
-                      {submitting ? 'Submitting…' : 'Submit answer'}
-                    </button>
-
-                    <button
-                      className="button button-ghost"
-                      type="button"
-                      onClick={handleNextQuestion}
-                      disabled={submitting || adaptiveStatus === 'loading'}
-                    >
-                      Next eligible question
-                    </button>
-                  </div>
-
-                  {submitState.status === 'error' && (
-                    <div className="form-error" role="alert">
-                      <p>{submitState.message}</p>
-                      <FieldErrors fieldErrors={submitState.fieldErrors} />
-                    </div>
-                  )}
-
-                  <p className="form-hint">
-                    Time is measured from when this question is shown. Correct
-                    answers and explanations are not returned by the API.
-                  </p>
-                </form>
-              ) : (
-                <AttemptResult
-                  attempt={currentAttempt}
-                  confirmState={confirmState}
-                  onConfirm={handleConfirmMisconception}
-                  onNext={handleNextQuestion}
-                  eligibleCount={eligibleQuestions.length}
-                  adaptiveStatus={adaptiveStatus}
-                />
-              )}
-
-              {currentAttempt && currentAnalysis && currentAnalysis.status === 'PROPOSED' && (
-                <p className="form-hint">
-                  Confirming uses the proposed misconception key returned by the
-                  backend. No separate correction catalog is exposed by this API.
-                </p>
-              )}
-            </div>
-          )}
-        </section>
-
-        <div className="column-stack">
-          <MasteryProgress
-            state={masteryState}
-            onRetry={() => refreshMastery(masteryState.attemptId)}
-          />
-
-          <section className="card memory-card" aria-labelledby="memory-title">
-            <div className="card-heading">
-              <div>
-                <p className="eyebrow">Memory recall</p>
-                <h2 id="memory-title">Student memory</h2>
-              </div>
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={handleRecallMemory}
-                disabled={memory.status === 'loading'}
-              >
-                {memory.status === 'loading'
-                  ? 'Recalling…'
-                  : memory.data
-                    ? 'Refresh memory'
-                    : 'Recall memory'}
-              </button>
-            </div>
-            <p className="card-note">
-              Recall is requested only when you press the button. Actual memory
-              persistence depends on the configured backend Geniffy integration;
-              this demo never calls Geniffy directly.
-            </p>
-
-            {memory.status === 'idle' && (
-              <div className="state-block state-empty state-compact">
-                <p>
-                  Request a memory briefing to see what the backend recalls for
-                  your session student.
-                </p>
-              </div>
-            )}
-
-            {memory.status === 'loading' && (
-              <div className="state-block state-loading state-compact" role="status">
-                <span className="spinner" aria-hidden="true" />
-                Loading memory briefing…
-              </div>
-            )}
-
-            {memory.status === 'unavailable' && (
-              <div className="state-block state-warning state-compact" role="status">
-                <strong>Memory recall is temporarily unavailable.</strong>
-                <p>You can continue practising. Try refreshing recall later.</p>
-              </div>
-            )}
-
-            {memory.status === 'error' && (
-              <div className="state-block state-error state-compact" role="alert">
-                <strong>Could not load memory.</strong>
-                <p>{memory.error}</p>
-              </div>
-            )}
-
-            {memory.status === 'success' && <MemoryContent data={memory.data} />}
-          </section>
-
-          <section className="card recent-card" aria-labelledby="recent-title">
-            <div className="card-heading">
-              <div>
-                <p className="eyebrow">This session</p>
-                <h2 id="recent-title">Recent activity</h2>
-              </div>
-            </div>
-            <p className="card-note">
-              Attempts submitted in this browser session only. This is not
-              persistent history and clears on logout.
-            </p>
-
-            {recentAttempts.length === 0 ? (
-              <div className="state-block state-empty state-compact">
-                <p>No attempts yet. Submit an adaptive question to see it here.</p>
-              </div>
-            ) : (
-              <ul className="recent-list">
-                {recentAttempts.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className={`recent-item ${
-                        recentDetail.attemptId === item.id ? 'recent-item-active' : ''
-                      }`}
-                      onClick={() => handleSelectRecent(item.id)}
-                      aria-label={`Load attempt ${item.id} for question ${item.questionId}`}
-                    >
-                      <span className="recent-title">Question #{item.questionId}</span>
-                      <span
-                        className={`status-badge ${
-                          item.correct ? 'badge-correct' : 'badge-wrong'
-                        }`}
-                      >
-                        {item.correct ? 'Correct' : 'Incorrect'}
-                      </span>
-                      <span className="recent-time">
-                        {formatDateTime(item.submittedAt)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {recentDetail.status !== 'idle' && <RecentDetail detail={recentDetail} />}
-          </section>
-        </div>
-      </div>
+      {activeTab === 'profile' && (
+        <StudentProfile
+          profile={profileState.data}
+          status={profileState.status}
+          error={profileState.error}
+          onRetry={loadProfile}
+          onUnauthorized={onUnauthorized}
+          onProfileChange={handleProfileChange}
+          onGoDashboard={() => setActiveTab('dashboard')}
+          onOpenCourse={() => {
+            setActiveTab('dashboard')
+            setOpenCourse(true)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -1633,6 +1513,7 @@ function TeacherWorkspace({ teacher, onUnauthorized }) {
   const [status, setStatus] = useState('loading')
   const [analytics, setAnalytics] = useState(null)
   const [error, setError] = useState(null)
+  const [activeTab, setActiveTab] = useState('students')
   const activeRef = useRef(true)
   const requestRef = useRef(0)
 
@@ -1703,16 +1584,76 @@ function TeacherWorkspace({ teacher, onUnauthorized }) {
   return (
     <div className="workspace teacher-workspace">
       <section className="workspace-intro">
-        <p className="eyebrow">Teacher analytics</p>
-        <h1>Classroom misconception trends</h1>
+        <p className="eyebrow">Teacher dashboard</p>
+        <h1>Manage questions and review every student</h1>
         <p className="lede lede-compact">
-          Welcome, {teacher.displayName}. Inspect aggregated confirmed
-          misconceptions across the class and identify concepts that may need
-          additional instruction. This dashboard is read-only and never shows
-          individual student records.
+          Welcome, {teacher.displayName}. Create courses and questions, inspect
+          every subscribed student&apos;s performance dashboard and rankings, and
+          review class-wide misconception trends.
         </p>
       </section>
 
+      <nav className="dash-tabs" aria-label="Teacher dashboard sections">
+        <button
+          type="button"
+          className={`dash-tab ${activeTab === 'students' ? 'dash-tab-active' : ''}`}
+          onClick={() => setActiveTab('students')}
+          aria-pressed={activeTab === 'students'}
+        >
+          Students
+        </button>
+        <button
+          type="button"
+          className={`dash-tab ${activeTab === 'rankings' ? 'dash-tab-active' : ''}`}
+          onClick={() => setActiveTab('rankings')}
+          aria-pressed={activeTab === 'rankings'}
+        >
+          Rankings
+        </button>
+        <button
+          type="button"
+          className={`dash-tab ${activeTab === 'courses' ? 'dash-tab-active' : ''}`}
+          onClick={() => setActiveTab('courses')}
+          aria-pressed={activeTab === 'courses'}
+        >
+          Courses
+        </button>
+        <button
+          type="button"
+          className={`dash-tab ${activeTab === 'questions' ? 'dash-tab-active' : ''}`}
+          onClick={() => setActiveTab('questions')}
+          aria-pressed={activeTab === 'questions'}
+        >
+          Questions
+        </button>
+        <button
+          type="button"
+          className={`dash-tab ${activeTab === 'trends' ? 'dash-tab-active' : ''}`}
+          onClick={() => setActiveTab('trends')}
+          aria-pressed={activeTab === 'trends'}
+        >
+          Misconception trends
+        </button>
+      </nav>
+
+      {activeTab === 'students' && (
+        <TeacherStudents onUnauthorized={onUnauthorized} />
+      )}
+
+      {activeTab === 'rankings' && (
+        <TeacherRankings onUnauthorized={onUnauthorized} />
+      )}
+
+      {activeTab === 'courses' && (
+        <TeacherCourses onUnauthorized={onUnauthorized} />
+      )}
+
+      {activeTab === 'questions' && (
+        <TeacherQuestions onUnauthorized={onUnauthorized} />
+      )}
+
+      {activeTab === 'trends' && (
+        <>
       <section className="card teacher-filter-card" aria-labelledby="teacher-filter-title">
         <div className="card-heading">
           <div>
@@ -2000,6 +1941,8 @@ function TeacherWorkspace({ teacher, onUnauthorized }) {
           )}
         </>
       )}
+        </>
+      )}
     </div>
   )
 }
@@ -2152,7 +2095,7 @@ function App() {
           </span>
           <span className="brand-text">
             <strong>MistakeMap</strong>
-            <span>{teacherSession ? 'Teacher analytics' : 'Student demo'}</span>
+            <span>{teacherSession ? 'Teacher dashboard' : 'Student dashboard'}</span>
           </span>
         </div>
 
@@ -2233,12 +2176,12 @@ function App() {
 
       <footer>
         <span>
-          {teacherSession ? 'MistakeMap teacher analytics' : 'MistakeMap student demo'}
+          {teacherSession ? 'MistakeMap teacher dashboard' : 'MistakeMap student dashboard'}
         </span>
         <span>
           {teacherSession
-            ? 'Read-only teacher analytics from confirmed local misconception records. No individual student data is shown.'
-            : 'Demo accounts and synthetic data only. Memory recall depends on the configured backend Geniffy integration.'}
+            ? 'Teachers create questions and review every student dashboard, plus class-wide misconception trends.'
+            : 'Demo accounts and synthetic data only. Each student sees only their own performance dashboard.'}
         </span>
       </footer>
     </div>

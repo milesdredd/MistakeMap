@@ -54,6 +54,12 @@ public class Question {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Column(name = "course_id")
+    private Long courseId;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "question_misconception",
@@ -63,6 +69,36 @@ public class Question {
     private Set<MisconceptionCatalog> targetMisconceptions = new HashSet<>();
 
     protected Question() {
+    }
+
+    public Question(
+            String externalKey,
+            String exam,
+            String topic,
+            String subtopic,
+            String difficulty,
+            String prompt,
+            String answerType,
+            String correctAnswer,
+            String explanation,
+            String primaryMisconceptionKey,
+            boolean active,
+            Long createdBy,
+            Long courseId
+    ) {
+        this.externalKey = externalKey;
+        this.exam = exam;
+        this.topic = topic;
+        this.subtopic = subtopic;
+        this.difficulty = difficulty;
+        this.prompt = prompt;
+        this.answerType = answerType;
+        this.correctAnswer = correctAnswer;
+        this.explanation = explanation;
+        this.primaryMisconceptionKey = primaryMisconceptionKey;
+        this.active = active;
+        this.createdBy = createdBy;
+        this.courseId = courseId;
     }
 
     public Long getId() {
@@ -113,7 +149,21 @@ public class Question {
         return active;
     }
 
+    public Long getCreatedBy() {
+        return createdBy;
+    }
+
+    public Long getCourseId() {
+        return courseId;
+    }
+
     public Set<MisconceptionCatalog> getTargetMisconceptions() {
         return targetMisconceptions;
+    }
+
+    public void addTargetMisconception(MisconceptionCatalog misconception) {
+        if (misconception != null) {
+            this.targetMisconceptions.add(misconception);
+        }
     }
 }

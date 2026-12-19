@@ -31,7 +31,18 @@ public class AppUser {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "course_id")
+    private Long courseId;
+
     protected AppUser() {
+    }
+
+    public Long getCourseId() {
+        return courseId;
+    }
+
+    public void assignCourse(Long courseId) {
+        this.courseId = courseId;
     }
 
     public Long getId() {

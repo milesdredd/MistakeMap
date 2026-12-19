@@ -5,6 +5,8 @@ import com.mistakemap.attempt.ConfirmationState;
 import com.mistakemap.attempt.StudentMisconception;
 import com.mistakemap.attempt.StudentMisconceptionRepository;
 import com.mistakemap.auth.AppUser;
+import com.mistakemap.course.Course;
+import com.mistakemap.course.CourseRepository;
 import com.mistakemap.geniffy.GeniffyMemoryService;
 import com.mistakemap.geniffy.MemoryBriefingResponse;
 import com.mistakemap.geniffy.MemorySummary;
@@ -31,6 +33,7 @@ public class AdaptiveQuestionService {
     private final AttemptRepository attemptRepository;
     private final GeniffyMemoryService memoryService;
     private final SharedSyllabusContextService sharedSyllabusContextService;
+    private final CourseRepository courseRepository;
 
     public AdaptiveQuestionService(
             QuestionRepository questionRepository,
@@ -38,7 +41,8 @@ public class AdaptiveQuestionService {
             MisconceptionCatalogRepository catalogRepository,
             AttemptRepository attemptRepository,
             GeniffyMemoryService memoryService,
-            SharedSyllabusContextService sharedSyllabusContextService
+            SharedSyllabusContextService sharedSyllabusContextService,
+            CourseRepository courseRepository
     ) {
         this.questionRepository = questionRepository;
         this.misconceptionRepository = misconceptionRepository;
@@ -46,6 +50,7 @@ public class AdaptiveQuestionService {
         this.attemptRepository = attemptRepository;
         this.memoryService = memoryService;
         this.sharedSyllabusContextService = sharedSyllabusContextService;
+        this.courseRepository = courseRepository;
     }
 
     @Transactional(readOnly = true)
@@ -57,6 +62,14 @@ public class AdaptiveQuestionService {
     ) {
         String normalizedExam = normalizeFilter(exam);
         String normalizedTopic = normalizeFilter(topic);
+
+        if (student.getCourseId() != null) {
+            Course course = courseRepository.findById(student.getCourseId()).orElse(null);
+            if (course == null) {
+                return List.of();
+            }
+            normalizedExam = normalizeFilter(course.getExam());
+        }
 
         List<Question> eligible = loadEligibleQuestions(normalizedExam, normalizedTopic);
         Set<Long> answeredCorrectly = new HashSet<>(
