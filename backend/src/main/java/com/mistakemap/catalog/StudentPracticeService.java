@@ -8,18 +8,16 @@ import com.mistakemap.geniffy.GeniffyMemoryService;
 import com.mistakemap.performance.MisconceptionPerformance;
 import com.mistakemap.performance.StudentPerformanceService;
 import com.mistakemap.web.ApiException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class StudentPracticeService {
@@ -30,7 +28,6 @@ public class StudentPracticeService {
     private final QuestionRepository questionRepository;
     private final MisconceptionCatalogRepository catalogRepository;
     private final AiClient aiClient;
-    private final AppUserRepository userRepository;
     private final StudentMisconceptionRepository misconceptionRepository;
     private final GeniffyMemoryService geniffyMemoryService;
     private final StudentPerformanceService performanceService;
@@ -39,7 +36,6 @@ public class StudentPracticeService {
             QuestionRepository questionRepository,
             MisconceptionCatalogRepository catalogRepository,
             AiClient aiClient,
-            AppUserRepository userRepository,
             StudentMisconceptionRepository misconceptionRepository,
             GeniffyMemoryService geniffyMemoryService,
             StudentPerformanceService performanceService
@@ -47,7 +43,6 @@ public class StudentPracticeService {
         this.questionRepository = questionRepository;
         this.catalogRepository = catalogRepository;
         this.aiClient = aiClient;
-        this.userRepository = userRepository;
         this.misconceptionRepository = misconceptionRepository;
         this.geniffyMemoryService = geniffyMemoryService;
         this.performanceService = performanceService;
@@ -153,6 +148,7 @@ public class StudentPracticeService {
                     null,
                     null,
                     null,
+                    null,
                     student.getId(),
                     true,
                     true,
@@ -181,7 +177,7 @@ public class StudentPracticeService {
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Question not found"));
         if (!Boolean.TRUE.equals(question.isStudentOnly())
-                || !Objects.equals(student.getId(), question.getTargetStudentId())) {
+                || !student.getId().equals(question.getTargetStudentId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You do not own this practice question");
         }
         questionRepository.delete(question);
@@ -264,7 +260,7 @@ public class StudentPracticeService {
             }
         }
         if (value.isTextual()) {
-            String raw = value.asText().strip().toUpperCase(Locale.ROOT);
+            String raw = value.asText().strip().toUpperCase(java.util.Locale.ROOT);
             if (raw.length() == 1) {
                 char letter = raw.charAt(0);
                 if (letter >= 'A' && letter <= 'D') {
@@ -277,7 +273,7 @@ public class StudentPracticeService {
 
     private String normalizeDifficulty(String value) {
         if (value != null) {
-            String upper = value.strip().toUpperCase(Locale.ROOT);
+            String upper = value.strip().toUpperCase(java.util.Locale.ROOT);
             if (upper.equals("EASY") || upper.equals("MEDIUM") || upper.equals("HARD")) {
                 return upper;
             }
