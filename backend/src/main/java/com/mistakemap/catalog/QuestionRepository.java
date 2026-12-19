@@ -19,7 +19,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.student_only = false
+              AND q.studentOnly = false
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
               AND (q.courseId IS NULL OR q.courseId = :courseId)
               AND LOWER(q.exam) = LOWER(:exam)
@@ -38,7 +38,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.student_only = false
+              AND q.studentOnly = false
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
               AND (q.courseId IS NULL OR q.courseId = :courseId)
               AND LOWER(q.exam) = LOWER(:exam)
@@ -55,7 +55,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.student_only = false
+              AND q.studentOnly = false
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
               AND (q.courseId IS NULL OR q.courseId = :courseId)
               AND LOWER(q.topic) = LOWER(:topic)
@@ -72,7 +72,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.student_only = false
+              AND q.studentOnly = false
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
               AND (q.courseId IS NULL OR q.courseId = :courseId)
             ORDER BY q.id ASC
@@ -87,7 +87,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.student_only = false
+              AND q.studentOnly = false
               AND q.courseId = :courseId
             ORDER BY q.id ASC
             """)
@@ -97,7 +97,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.student_only = false
+              AND q.studentOnly = false
               AND q.courseId = :courseId
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
             ORDER BY q.id ASC
@@ -109,13 +109,13 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     long countByActiveTrue();
 
-    @Query("SELECT q FROM Question q WHERE q.active = true AND q.student_only = false ORDER BY q.id ASC")
+    @Query("SELECT q FROM Question q WHERE q.active = true AND q.studentOnly = false ORDER BY q.id ASC")
     List<Question> findActiveForAdaptive();
 
     @Query("""
             SELECT q
             FROM Question q
-            WHERE q.active = true AND q.student_only = false AND LOWER(q.exam) = LOWER(:exam)
+            WHERE q.active = true AND q.studentOnly = false AND LOWER(q.exam) = LOWER(:exam)
             ORDER BY q.id ASC
             """)
     List<Question> findActiveForAdaptiveByExam(@Param("exam") String exam);
@@ -123,7 +123,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("""
             SELECT q
             FROM Question q
-            WHERE q.active = true AND q.student_only = false AND LOWER(q.topic) = LOWER(:topic)
+            WHERE q.active = true AND q.studentOnly = false AND LOWER(q.topic) = LOWER(:topic)
             ORDER BY q.id ASC
             """)
     List<Question> findActiveForAdaptiveByTopic(@Param("topic") String topic);
@@ -132,7 +132,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.student_only = false
+              AND q.studentOnly = false
               AND LOWER(q.exam) = LOWER(:exam)
               AND LOWER(q.topic) = LOWER(:topic)
             ORDER BY q.id ASC
