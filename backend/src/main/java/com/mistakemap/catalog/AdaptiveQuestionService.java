@@ -71,7 +71,11 @@ public class AdaptiveQuestionService {
             normalizedExam = normalizeFilter(course.getExam());
         }
 
-        List<Question> eligible = loadEligibleQuestions(normalizedExam, normalizedTopic);
+        List<Question> eligible = loadEligibleQuestions(
+                student,
+                normalizedExam,
+                normalizedTopic
+        );
         Set<Long> answeredCorrectly = new HashSet<>(
                 attemptRepository.findCorrectlyAnsweredQuestionIdsByStudentId(student.getId())
         );
@@ -81,7 +85,7 @@ public class AdaptiveQuestionService {
         for (Question question : eligible) {
             if (question == null
                     || question.getId() == null
-                    || !isEligibleForStudent(question, student)
+                    || !QuestionAccessPolicy.isEligibleForStudent(question, student)
                     || answeredCorrectly.contains(question.getId())) {
                 continue;
             }
@@ -125,29 +129,37 @@ public class AdaptiveQuestionService {
                 .toList();
     }
 
-    private boolean isEligibleForStudent(Question question, AppUser student) {
-        if (question.getTargetStudentId() != null
-                && !Objects.equals(question.getTargetStudentId(), student.getId())) {
-            return false;
-        }
-        if (question.getCourseId() != null) {
-            return student.getCourseId() != null
-                    && Objects.equals(question.getCourseId(), student.getCourseId());
-        }
-        return true;
-    }
-
-    private List<Question> loadEligibleQuestions(String exam, String topic) {
+    private List<Question> loadEligibleQuestions(
+            AppUser student,
+            String exam,
+            String topic
+    ) {
         if (exam != null && topic != null) {
-            return questionRepository.findActiveForAdaptiveByExamAndTopic(exam, topic);
+            return questionRepository.findVisibleForAdaptiveByExamAndTopic(
+                    student.getId(),
+                    student.getCourseId(),
+                    exam,
+                    topic
+            );
         }
         if (exam != null) {
-            return questionRepository.findActiveForAdaptiveByExam(exam);
+            return questionRepository.findVisibleForAdaptiveByExam(
+                    student.getId(),
+                    student.getCourseId(),
+                    exam
+            );
         }
         if (topic != null) {
-            return questionRepository.findActiveForAdaptiveByTopic(topic);
+            return questionRepository.findVisibleForAdaptiveByTopic(
+                    student.getId(),
+                    student.getCourseId(),
+                    topic
+            );
         }
-        return questionRepository.findActiveForAdaptive();
+        return questionRepository.findVisibleForAdaptive(
+                student.getId(),
+                student.getCourseId()
+        );
     }
 
     private List<AdaptiveQuestionRanker.MisconceptionSignal> loadConfirmedSignals(

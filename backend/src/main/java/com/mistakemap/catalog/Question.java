@@ -2,6 +2,8 @@ package com.mistakemap.catalog;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -54,6 +56,10 @@ public class Question {
 
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility", nullable = false, length = 20)
+    private QuestionVisibility visibility;
 
     @Column(name = "created_by")
     private Long createdBy;
@@ -108,6 +114,7 @@ public class Question {
             String explanation,
             String primaryMisconceptionKey,
             boolean active,
+            QuestionVisibility visibility,
             Long createdBy,
             Long courseId,
             String optionA,
@@ -130,6 +137,7 @@ public class Question {
         this.explanation = explanation;
         this.primaryMisconceptionKey = primaryMisconceptionKey;
         this.active = active;
+        this.visibility = visibility;
         this.createdBy = createdBy;
         this.courseId = courseId;
         this.optionA = optionA;
@@ -188,6 +196,15 @@ public class Question {
 
     public boolean isActive() {
         return active;
+    }
+
+    public QuestionVisibility getVisibility() {
+        return visibility;
+    }
+
+    public void assignToCourse(Long courseId, String exam) {
+        this.courseId = courseId;
+        this.exam = exam;
     }
 
     public Long getCreatedBy() {

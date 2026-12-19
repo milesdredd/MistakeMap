@@ -34,7 +34,9 @@ live Geniffy.
 ## Batch 2 student workflow
 
 1. Establish a demo session with a seeded synthetic username.
-2. List active curated questions.
+2. List active visible questions: public-catalog questions are available to every
+   student, while restricted teacher/AI questions require a matching owned course
+   (and matching target student when set).
 3. Submit an answer with reasoning, confidence, and time taken.
 4. Receive deterministic correctness and, for an incorrect answer, a proposed
    misconception.
@@ -137,7 +139,11 @@ uniqueness with partial unique indexes, and backfills existing two-attempt maste
 states without deleting any `CONFIRMED` event. `V7__teacher_demo_identity.sql` is
 forward-only: it adds the `app_user.role` column with a `STUDENT` default and check
 constraint, preserves existing accounts as students, and seeds `demo_teacher` with
-role `TEACHER`.
+role `TEACHER`. `V15__question_visibility.sql` adds required `visibility`
+(`PUBLIC_CATALOG` or `RESTRICTED`), backfills only the 8 seeded curated questions as
+`PUBLIC_CATALOG`, marks teacher/AI-created questions as `RESTRICTED`, and quarantines
+legacy course-less teacher questions from student access until a teacher assigns them
+to an owned course.
 
 Health checks:
 
@@ -184,9 +190,13 @@ GET /api/v1/questions?exam=&topic=&limit=
 
 - `limit` defaults to `10` and must be between `1` and `50`.
 - `exam` and `topic` filters are case-insensitive when supplied.
-- Responses contain `id`, `prompt`, `exam`, `topic`, `subtopic`, `difficulty`, and
-  `answerType`. Correct answers and explanations are never returned.
-- The current schema has no question-choices column, so choices are not returned.
+- Responses contain `id`, `prompt`, `exam`, `topic`, `subtopic`, `difficulty`,
+  `answerType`, `options` (the four choices for multiple-choice questions, otherwise
+  empty), and `generatedByAi`. Correct answers, correct option indexes, and
+  explanations are never returned.
+- Listings include active `PUBLIC_CATALOG` questions plus active `RESTRICTED`
+  questions assigned to the student's course (and matching that student when
+  targeted). Legacy unrestricted global teacher questions are not visible.
 
 ### Submit an attempt
 
@@ -386,19 +396,22 @@ GET /api/v1/questions/adaptive?exam=&topic=&limit=
 Requires a demo session. The endpoint accepts the same optional case-insensitive
 `exam` and `topic` filters as `GET /api/v1/questions`, with `limit` defaulting to 10
 and required to be between 1 and 50. It returns the same `QuestionSummary` list
-(`id`, `prompt`, `exam`, `topic`, `subtopic`, `difficulty`, `answerType`) and never
-includes correct answers, explanations, briefing text, raw memory text, Geniffy space
-names, or internal student IDs. Questions are never LLM-generated: active prompts
-come only from the static seed rows applied by
-`V2__seed_catalog_and_questions.sql`.
+(`id`, `prompt`, `exam`, `topic`, `subtopic`, `difficulty`, `answerType`, `options`,
+`generatedByAi`) and never includes correct answers, explanations, briefing text, raw
+memory text, Geniffy space names, or internal student IDs. Prompts come from the
+seeded public catalog or from stored teacher/AI-created restricted questions; AI
+variants are created only through the teacher AI endpoint, not during adaptive
+selection.
 
 ### Selection and ranking rules
 
 1. The student is resolved only from the demo session; client-supplied student or
    space parameters are ignored. The Geniffy space is derived server-side as
    `student_<internal AppUser id>`.
-2. Active questions are loaded with the requested exam/topic filters, ordered by
-   `id`, excluding questions the student has already answered correctly.
+2. Active questions visible to the student (`PUBLIC_CATALOG`, or `RESTRICTED`
+   matching the student's course and target) are loaded with the requested
+   exam/topic filters, ordered by `id`, excluding questions the student has already
+   answered correctly.
 3. Only locally persisted `CONFIRMED` misconceptions are used as the source of truth;
    `PROPOSED` records are ignored even if recalled memory mentions them. Catalog
    labels, descriptions, and the originating question's topic/subtopic provide
@@ -635,7 +648,7 @@ with the frontend build, not a manual browser end-to-end run.
    mvn spring-boot:run
    ```
 
-   Flyway applies all seven existing migrations automatically. In another terminal,
+   Flyway applies all fifteen migrations automatically. In another terminal,
    confirm health:
 
    ```bash
@@ -916,8 +929,8 @@ The existing student workspace and student flows are preserved.
   endpoints, empty datasets, confirmed-only aggregation, distinct affected-student
   counts with duplicate confirmed records, case-insensitive topic/exam filters and
   empty filter matches, and absence of private fields in responses.
-- `FlywayMigrationTest` verifies all seven migrations, the teacher seed row, and the
-  existing student seed rows.
+- `FlywayMigrationTest` verifies all fifteen migrations, the teacher seed row,
+  visibility backfill/quarantine behavior, and the existing student seed rows.
 - Teacher analytics have no per-student drilldown, pagination, export, write/mutation
   actions, or analogous live Geniffy metrics by design. Grouping by originating
   question context means one misconception key can appear in multiple rows if it is
@@ -930,7 +943,7 @@ The existing student workspace and student flows are preserved.
 
 This batch adds a narrowly scoped shared curriculum context that complements
 per-student Geniffy memory and adaptive practice. No new endpoint, frontend flow, or
-database migration is required; the seven existing Flyway migrations are unchanged.
+database migration is required; the existing Flyway migrations are unchanged.
 
 ### Shared space and local syllabus catalog
 
@@ -939,9 +952,10 @@ database migration is required; the seven existing Flyway migrations are unchang
   derived from a student ID, session, or username, and is distinct from each
   student's `student_<internal AppUser id>` space.
 - `SharedSyllabusObjectiveCatalog` derives a small deterministic set of seven public
-  objectives from the existing active question catalog by grouping its `exam`,
-  `topic`, and `subtopic` fields and collecting the linked public misconception
-  keys. No new syllabus table, seed, or LLM is introduced.
+  objectives from active `PUBLIC_CATALOG` questions only, grouping their `exam`,
+  `topic`, and `subtopic` fields and collecting linked misconception keys. Restricted
+  teacher and AI-created questions are excluded. No new syllabus table, seed, or LLM
+  is introduced.
 - `SharedSyllabusContextService` reuses `GeniffyClient.briefing(...)` with the fixed
   shared space, a fixed public cue, project `mistakemap`, and a 2000-character
   budget. It does not accept a student identity or include usernames, student IDs,
@@ -996,9 +1010,10 @@ mastery transitions, teacher analytics, and the existing `/api/v1/memory/briefin
 
 ## Batch 12 offline demo harness
 
-Questions and their prompts are static curated rows seeded by Flyway migration
-`V2__seed_catalog_and_questions.sql`; the backend reads them through
-`QuestionRepository` and no LLM generates questions at runtime. The Batch 12 demo
+The public-catalog questions and prompts are static curated rows seeded by Flyway
+migration `V2__seed_catalog_and_questions.sql`; the backend reads them through
+`QuestionRepository`. Teacher-created questions and AI variants are stored as
+restricted rows, and no LLM generates questions during adaptive selection. The Batch 12 demo
 harness adds a local-only Geniffy stub so the backend's real HTTP write, recall,
 and adaptive-ranking path can be exercised offline without contacting Geniffy.
 
@@ -1163,7 +1178,7 @@ The test suite includes:
   misconceptions, shared-attempt mapping to two keys, duplicate confirmations, and
   concurrent distinct/replayed submissions producing a single transition
 - `FlywayMigrationTest` — starts a disposable PostgreSQL 16 Testcontainer, applies
-  all 7 Flyway migrations from scratch, verifies schema and seed counts, verifies
+  all 15 Flyway migrations from scratch, verifies schema and seed counts, verifies
   the V4-to-V5 upgrade preserves existing misconceptions while backfilling only
   confirmed rows into `geniffy_memory_sync`, verifies V5-to-V6 preserves `CONFIRMED`
   events while backfilling a single `MASTERED` transition anchored to the second
@@ -1290,7 +1305,6 @@ Not implemented in these batches:
 - LLM-based memory interpretation or semantic embeddings
 - Mastery decay/relapse rules or broader mastery reporting beyond the student
   mastery progress card (read-only teacher analytics are covered in Batch 10 above)
-- Per-question multiple-choice options or choices column
 - Production authentication, passwords, or permissive CORS configuration
 
 Use synthetic test data only.

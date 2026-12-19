@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.mistakemap.ai.AiClient;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -131,11 +132,11 @@ class TeacherAuthorizationIntegrationTest {
     @Test
     void globalTeacherQuestionListingOnlyContainsTheCurrentTeachersQuestions() throws Exception {
         MockHttpSession owner = login("demo_teacher");
-        long ownerQuestionId = createGlobalQuestion(owner, "Owner-only question");
+        long ownerQuestionId = createGlobalQuestion("demo_teacher", "Owner-only question");
 
         insertTeacher("other_teacher", "Other Teacher");
         MockHttpSession other = login("other_teacher");
-        long otherQuestionId = createGlobalQuestion(other, "Other teacher question");
+        long otherQuestionId = createGlobalQuestion("other_teacher", "Other teacher question");
 
         MvcResult ownerList = mockMvc.perform(get("/api/v1/teacher/questions").session(owner))
                 .andExpect(status().isOk())
@@ -212,24 +213,22 @@ class TeacherAuthorizationIntegrationTest {
         )).longValue();
     }
 
-    private long createGlobalQuestion(MockHttpSession teacher, String prompt) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/teacher/questions")
-                        .session(teacher)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "prompt": "%s",
-                                  "exam": "ELIGIBILITY_EXAM",
-                                  "topic": "Fractions",
-                                  "subtopic": "Addition",
-                                  "difficulty": "EASY",
-                                  "correctAnswer": "5/6",
-                                  "explanation": "Use a common denominator."
-                                }
-                                """.formatted(prompt)))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return jsonLong(result, "$.id");
+    private long createGlobalQuestion(String username, String prompt) {
+        Long teacherId = jdbcTemplate.queryForObject(
+                "SELECT id FROM app_user WHERE username = ?",
+                Long.class,
+                username
+        );
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO question (
+                    external_key, exam, topic, subtopic, difficulty, prompt,
+                    answer_type, correct_answer, explanation,
+                    primary_misconception_key, active, visibility, created_by
+                ) VALUES (?, 'ELIGIBILITY_EXAM', 'Fractions', 'Addition', 'EASY', ?,
+                          'EXACT', '5/6', 'Use a common denominator.',
+                          'arithmetic.denominator_addition', TRUE, 'RESTRICTED', ?)
+                RETURNING id
+                """, Long.class, "legacy-" + UUID.randomUUID(), prompt, teacherId);
     }
 
     private String questionPayload(String prompt) {

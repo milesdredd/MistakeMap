@@ -8,7 +8,9 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,7 +38,7 @@ public class TeacherQuestionController {
 
     @PostMapping
     public ResponseEntity<TeacherQuestionResponse> createQuestion(
-            @RequestBody CreateQuestionRequest createRequest,
+            @Valid @RequestBody CreateQuestionRequest createRequest,
             HttpServletRequest request
     ) {
         AppUser teacher = sessionService.currentTeacher(request);
@@ -46,5 +48,19 @@ public class TeacherQuestionController {
                 createRequest
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PutMapping("/{questionId}/course")
+    public TeacherQuestionResponse assignQuestionToCourse(
+            @PathVariable Long questionId,
+            @Valid @RequestBody AssignQuestionCourseRequest assignRequest,
+            HttpServletRequest request
+    ) {
+        AppUser teacher = sessionService.currentTeacher(request);
+        return questionService.assignQuestionToCourse(
+                teacher,
+                questionId,
+                assignRequest.courseId()
+        );
     }
 }

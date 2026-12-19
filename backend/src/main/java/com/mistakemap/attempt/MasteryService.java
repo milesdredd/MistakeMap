@@ -119,31 +119,71 @@ public class MasteryService {
 
     @Transactional(readOnly = true)
     public MasterySnapshot getSnapshot(Long studentId, String misconceptionKey) {
+        return getSnapshot(studentId, misconceptionKey, null);
+    }
+
+    @Transactional(readOnly = true)
+    public MasterySnapshot getSnapshotForTeacher(
+            Long teacherId,
+            Long studentId,
+            String misconceptionKey
+    ) {
+        if (teacherId == null) {
+            return getSnapshot(studentId, misconceptionKey);
+        }
+        return getSnapshot(studentId, misconceptionKey, teacherId);
+    }
+
+    private MasterySnapshot getSnapshot(
+            Long studentId,
+            String misconceptionKey,
+            Long teacherId
+    ) {
         if (studentId == null
                 || misconceptionKey == null
                 || misconceptionKey.isBlank()) {
             return new MasterySnapshot(null, 0, null);
         }
 
-        Instant earliestConfirmedAt = misconceptionRepository.findEarliestConfirmedAt(
-                studentId,
-                misconceptionKey,
-                ConfirmationState.CONFIRMED
-        );
+        Instant earliestConfirmedAt = teacherId == null
+                ? misconceptionRepository.findEarliestConfirmedAt(
+                        studentId,
+                        misconceptionKey,
+                        ConfirmationState.CONFIRMED
+                )
+                : misconceptionRepository.findEarliestConfirmedAtVisibleToTeacher(
+                        studentId,
+                        misconceptionKey,
+                        ConfirmationState.CONFIRMED,
+                        teacherId
+                );
         if (earliestConfirmedAt == null) {
             return new MasterySnapshot(null, 0, null);
         }
 
-        long qualifyingAttempts = attemptRepository.countQualifyingCorrectAttempts(
-                studentId,
-                misconceptionKey,
-                earliestConfirmedAt
-        );
-        List<MasteryEvent> masteredEvents = masteryEventRepository
-                .findByStudentAndMisconceptionAndType(
+        long qualifyingAttempts = teacherId == null
+                ? attemptRepository.countQualifyingCorrectAttempts(
+                        studentId,
+                        misconceptionKey,
+                        earliestConfirmedAt
+                )
+                : attemptRepository.countQualifyingCorrectAttemptsVisibleToTeacher(
+                        studentId,
+                        misconceptionKey,
+                        earliestConfirmedAt,
+                        teacherId
+                );
+        List<MasteryEvent> masteredEvents = teacherId == null
+                ? masteryEventRepository.findByStudentAndMisconceptionAndType(
                         studentId,
                         misconceptionKey,
                         MasteryEvent.MASTERED
+                )
+                : masteryEventRepository.findVisibleToTeacherByStudentAndMisconceptionAndType(
+                        studentId,
+                        misconceptionKey,
+                        MasteryEvent.MASTERED,
+                        teacherId
                 );
         boolean mastered = !masteredEvents.isEmpty();
         Instant masteredAt = masteredEvents.isEmpty()

@@ -4,6 +4,7 @@ import com.mistakemap.auth.AppUser;
 import com.mistakemap.auth.AppUserRepository;
 import com.mistakemap.catalog.MisconceptionCatalogRepository;
 import com.mistakemap.catalog.Question;
+import com.mistakemap.catalog.QuestionAccessPolicy;
 import com.mistakemap.catalog.QuestionRepository;
 import com.mistakemap.geniffy.GeniffyMemoryService;
 import com.mistakemap.web.ApiException;
@@ -80,7 +81,10 @@ public class AttemptService {
 
         Question question = questionRepository.findById(request.questionId())
                 .filter(Question::isActive)
-                .filter(candidate -> isEligibleForStudent(candidate, student))
+                .filter(candidate -> QuestionAccessPolicy.isEligibleForStudent(
+                        candidate,
+                        student
+                ))
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND,
                         "Question not found"
@@ -189,18 +193,6 @@ public class AttemptService {
             return;
         }
         geniffyMemoryService.saveConfirmedMisconception(misconceptionId);
-    }
-
-    private boolean isEligibleForStudent(Question question, AppUser student) {
-        if (question.getTargetStudentId() != null
-                && !Objects.equals(question.getTargetStudentId(), student.getId())) {
-            return false;
-        }
-        if (question.getCourseId() != null) {
-            return student.getCourseId() != null
-                    && Objects.equals(question.getCourseId(), student.getCourseId());
-        }
-        return true;
     }
 
     private void createProposal(Attempt attempt, String proposedKey, Instant proposedAt) {

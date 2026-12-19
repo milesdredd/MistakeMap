@@ -27,7 +27,7 @@ public class SharedSyllabusObjectiveCatalog {
     @Transactional(readOnly = true)
     public List<SharedSyllabusObjective> loadObjectives() {
         Map<String, ObjectiveAccumulator> grouped = new TreeMap<>();
-        for (Question question : questionRepository.findActiveForAdaptive()) {
+        for (Question question : questionRepository.findPublicCatalogForAdaptive()) {
             if (question == null || question.getId() == null) {
                 continue;
             }

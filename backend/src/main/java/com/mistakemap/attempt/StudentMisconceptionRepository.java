@@ -31,6 +31,37 @@ public interface StudentMisconceptionRepository
             SELECT sm
             FROM StudentMisconception sm
             JOIN FETCH sm.attempt a
+            JOIN FETCH a.question q
+            WHERE a.student.id = :studentId
+              AND sm.confirmationState = :state
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.createdBy IS NULL
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL
+                   AND q.parentQuestionId IS NULL
+                   AND q.generatedByAi = false)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId IN (
+                          SELECT c.id
+                          FROM Course c
+                          WHERE c.createdBy = :teacherId
+                      )
+                      AND (q.targetStudentId IS NULL
+                           OR q.targetStudentId = a.student.id))
+              )
+            ORDER BY sm.id ASC
+            """)
+    List<StudentMisconception> findConfirmedVisibleToTeacherForStudent(
+            @Param("studentId") Long studentId,
+            @Param("teacherId") Long teacherId,
+            @Param("state") ConfirmationState state
+    );
+
+    @Query("""
+            SELECT sm
+            FROM StudentMisconception sm
+            JOIN FETCH sm.attempt a
             JOIN FETCH a.student
             JOIN FETCH a.question
             WHERE sm.id = :id
@@ -66,5 +97,37 @@ public interface StudentMisconceptionRepository
             @Param("studentId") Long studentId,
             @Param("misconceptionKey") String misconceptionKey,
             @Param("state") ConfirmationState state
+    );
+
+    @Query("""
+            SELECT MIN(sm.confirmedAt)
+            FROM StudentMisconception sm
+            JOIN sm.attempt a
+            JOIN a.question q
+            WHERE a.student.id = :studentId
+              AND sm.confirmedMisconceptionKey = :misconceptionKey
+              AND sm.confirmationState = :state
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.createdBy IS NULL
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL
+                   AND q.parentQuestionId IS NULL
+                   AND q.generatedByAi = false)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId IN (
+                          SELECT c.id
+                          FROM Course c
+                          WHERE c.createdBy = :teacherId
+                      )
+                      AND (q.targetStudentId IS NULL
+                           OR q.targetStudentId = a.student.id))
+              )
+            """)
+    Instant findEarliestConfirmedAtVisibleToTeacher(
+            @Param("studentId") Long studentId,
+            @Param("misconceptionKey") String misconceptionKey,
+            @Param("state") ConfirmationState state,
+            @Param("teacherId") Long teacherId
     );
 }

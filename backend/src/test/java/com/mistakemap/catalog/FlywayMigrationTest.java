@@ -43,9 +43,17 @@ class FlywayMigrationTest {
     @Test
     void migrationsApplyAndSeedCatalogAndQuestions() throws Exception {
         try (Connection connection = connection()) {
-            assertThat(count(connection, "flyway_schema_history")).isEqualTo(14);
+            assertThat(count(connection, "flyway_schema_history")).isEqualTo(15);
             assertThat(count(connection, "misconception_catalog")).isEqualTo(9);
             assertThat(count(connection, "question")).isEqualTo(8);
+            assertThat(count(
+                    connection,
+                    "question WHERE visibility = 'PUBLIC_CATALOG'"
+            )).isEqualTo(8);
+            assertThat(count(
+                    connection,
+                    "question WHERE visibility = 'RESTRICTED'"
+            )).isZero();
             assertThat(count(connection, "question_misconception")).isEqualTo(10);
             assertThat(count(connection, "app_user")).isEqualTo(3);
             assertThat(count(connection, "course")).isZero();
@@ -375,6 +383,178 @@ class FlywayMigrationTest {
     }
 
     @Test
+    void visibilityMigrationBackfillsCatalogAndQuarantinesLegacyTeacherQuestions()
+            throws Exception {
+        Flyway.configure()
+                .dataSource(
+                        POSTGRES.getJdbcUrl(),
+                        POSTGRES.getUsername(),
+                        POSTGRES.getPassword()
+                )
+                .locations("classpath:db/migration")
+                .cleanDisabled(false)
+                .load()
+                .clean();
+        Flyway.configure()
+                .dataSource(
+                        POSTGRES.getJdbcUrl(),
+                        POSTGRES.getUsername(),
+                        POSTGRES.getPassword()
+                )
+                .locations("classpath:db/migration")
+                .target("14")
+                .load()
+                .migrate();
+
+        long legacyGlobalId;
+        long courseQuestionId;
+        long aiVariantId;
+        long teacherId;
+        long studentId;
+        try (Connection connection = connection()) {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT id FROM app_user WHERE username = ?")) {
+                statement.setString(1, "demo_teacher");
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    assertThat(resultSet.next()).isTrue();
+                    teacherId = resultSet.getLong(1);
+                }
+                statement.setString(1, "demo_student_1");
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    assertThat(resultSet.next()).isTrue();
+                    studentId = resultSet.getLong(1);
+                }
+            }
+            Long courseId = jdbcTemplateReturningCourse(connection, teacherId);
+            legacyGlobalId = insertQuestionBeforeVisibility(
+                    connection,
+                    "teacher-legacy-global",
+                    teacherId,
+                    null,
+                    null,
+                    false
+            );
+            courseQuestionId = insertQuestionBeforeVisibility(
+                    connection,
+                    "teacher-course-scoped",
+                    teacherId,
+                    courseId,
+                    null,
+                    false
+            );
+            aiVariantId = insertQuestionBeforeVisibility(
+                    connection,
+                    "ai-targeted-variant",
+                    teacherId,
+                    courseId,
+                    studentId,
+                    true
+            );
+        }
+
+        Flyway.configure()
+                .dataSource(
+                        POSTGRES.getJdbcUrl(),
+                        POSTGRES.getUsername(),
+                        POSTGRES.getPassword()
+                )
+                .locations("classpath:db/migration")
+                .load()
+                .migrate();
+
+        try (Connection connection = connection()) {
+            assertThat(count(
+                    connection,
+                    "question WHERE visibility = 'PUBLIC_CATALOG'"
+            )).isEqualTo(8);
+            assertThat(count(
+                    connection,
+                    "question WHERE visibility = 'RESTRICTED'"
+            )).isEqualTo(3);
+            assertThat(count(
+                    connection,
+                    "question WHERE id = " + legacyGlobalId
+                            + " AND visibility = 'RESTRICTED' AND course_id IS NULL"
+            )).isEqualTo(1);
+            assertThat(count(
+                    connection,
+                    "question WHERE id = " + courseQuestionId
+                            + " AND visibility = 'RESTRICTED'"
+            )).isEqualTo(1);
+            assertThat(count(
+                    connection,
+                    "question WHERE id = " + aiVariantId
+                            + " AND visibility = 'RESTRICTED' AND generated_by_ai = TRUE"
+            )).isEqualTo(1);
+
+            boolean rejected = false;
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    UPDATE question
+                    SET created_by = ?
+                    WHERE external_key = 'fractions-denominator-addition'
+                    """)) {
+                statement.setLong(1, teacherId);
+                statement.executeUpdate();
+            } catch (SQLException exception) {
+                rejected = true;
+            }
+            assertThat(rejected).isTrue();
+            assertThat(count(
+                    connection,
+                    "question WHERE external_key = 'fractions-denominator-addition'"
+                            + " AND visibility = 'PUBLIC_CATALOG' AND created_by IS NULL"
+            )).isEqualTo(1);
+        }
+    }
+
+    private long jdbcTemplateReturningCourse(Connection connection, long teacherId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO course (name, exam, created_by)
+                VALUES ('Visibility Course', 'VISIBILITY_EXAM', ?)
+                RETURNING id
+                """)) {
+            statement.setLong(1, teacherId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertThat(resultSet.next()).isTrue();
+                return resultSet.getLong(1);
+            }
+        }
+    }
+
+    private long insertQuestionBeforeVisibility(
+            Connection connection,
+            String externalKey,
+            long teacherId,
+            Long courseId,
+            Long targetStudentId,
+            boolean generatedByAi
+    ) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO question (
+                    external_key, exam, topic, subtopic, difficulty, prompt,
+                    answer_type, correct_answer, explanation,
+                    primary_misconception_key, active, created_by, course_id,
+                    parent_question_id, target_student_id, generated_by_ai
+                ) VALUES (?, 'VISIBILITY_EXAM', 'Topic', 'Subtopic', 'EASY',
+                          'Visibility test prompt', 'EXACT', 'answer',
+                          'Visibility test explanation', 'general.unclassified_error',
+                          TRUE, ?, ?, NULL, ?, ?)
+                RETURNING id
+                """)) {
+            statement.setString(1, externalKey);
+            statement.setLong(2, teacherId);
+            statement.setObject(3, courseId);
+            statement.setObject(4, targetStudentId);
+            statement.setBoolean(5, generatedByAi);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertThat(resultSet.next()).isTrue();
+                return resultSet.getLong(1);
+            }
+        }
+    }
+
+    @Test
     void demoStudentsAndTeacherAreSeededWithSyntheticUsernames() throws Exception {
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(
@@ -447,7 +627,7 @@ class FlywayMigrationTest {
 
             try (PreparedStatement statement = connection.prepareStatement("""
                     SELECT q.external_key, q.correct_answer, q.explanation, q.answer_type,
-                           q.primary_misconception_key, mc.key
+                           q.primary_misconception_key, q.visibility, mc.key
                     FROM question q
                     LEFT JOIN misconception_catalog mc
                       ON mc.key = q.primary_misconception_key
@@ -461,6 +641,7 @@ class FlywayMigrationTest {
                     assertThat(resultSet.getString("explanation")).isNotBlank();
                     assertThat(resultSet.getString("answer_type")).isEqualTo("EXACT");
                     assertThat(resultSet.getString("primary_misconception_key")).isNotBlank();
+                    assertThat(resultSet.getString("visibility")).isEqualTo("PUBLIC_CATALOG");
                     assertThat(resultSet.getString("key")).isNotNull();
                 }
                 assertThat(rows).isEqualTo(8);

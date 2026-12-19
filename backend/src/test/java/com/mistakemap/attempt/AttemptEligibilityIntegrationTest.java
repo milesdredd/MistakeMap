@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.mistakemap.catalog.Question;
 import com.mistakemap.catalog.QuestionRepository;
+import com.mistakemap.catalog.QuestionVisibility;
 import com.mistakemap.geniffy.GeniffyClient;
 import java.util.List;
 import java.util.UUID;
@@ -70,7 +71,7 @@ class AttemptEligibilityIntegrationTest {
     }
 
     @Test
-    void rejectsIneligibleCourseQuestionsAndTargetedQuestionsButKeepsLegacyQuestions()
+    void enforcesCourseAndTargetEligibilityAndQuarantinesLegacyGlobalQuestions()
             throws Exception {
         MockHttpSession teacher = login("demo_teacher");
         MockHttpSession student = login("demo_student_1");
@@ -113,8 +114,8 @@ class AttemptEligibilityIntegrationTest {
                 "$[*].id"
         );
         assertThat(adaptiveIds)
-                .contains(courseAQuestionId, legacyQuestionId)
-                .doesNotContain(courseBQuestionId, targetedQuestionId);
+                .contains(courseAQuestionId)
+                .doesNotContain(courseBQuestionId, targetedQuestionId, legacyQuestionId);
 
         List<Long> listedIds = jsonLongs(
                 mockMvc.perform(get("/api/v1/questions")
@@ -126,8 +127,8 @@ class AttemptEligibilityIntegrationTest {
                 "$[*].id"
         );
         assertThat(listedIds)
-                .contains(courseAQuestionId, legacyQuestionId)
-                .doesNotContain(courseBQuestionId, targetedQuestionId);
+                .contains(courseAQuestionId)
+                .doesNotContain(courseBQuestionId, targetedQuestionId, legacyQuestionId);
 
         mockMvc.perform(post("/api/v1/attempts")
                         .session(student)
@@ -151,24 +152,33 @@ class AttemptEligibilityIntegrationTest {
                         .session(student)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(attemptPayload(legacyQuestionId)))
-                .andExpect(status().isCreated());
+                .andExpect(status().isNotFound());
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM attempt WHERE student_id = ?",
                 Long.class,
                 studentId
-        )).isEqualTo(2);
+        )).isEqualTo(1);
     }
 
     @Test
-    void unassignedStudentCanStillAnswerLegacyUnscopedQuestion() throws Exception {
+    void unassignedStudentCanAnswerPublicCatalogButNotLegacyGlobalQuestion() throws Exception {
         long legacyQuestionId = saveQuestion(null, null, "Legacy question for unassigned student");
+        long publicQuestionId = questionRepository.findByExternalKey(
+                "fractions-denominator-addition"
+        ).orElseThrow().getId();
         MockHttpSession student = login("demo_student_1");
 
         mockMvc.perform(post("/api/v1/attempts")
                         .session(student)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(attemptPayload(legacyQuestionId)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/v1/attempts")
+                        .session(student)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(attemptPayload(publicQuestionId)))
                 .andExpect(status().isCreated());
     }
 
@@ -189,6 +199,7 @@ class AttemptEligibilityIntegrationTest {
                 "Use a common denominator of 6.",
                 "arithmetic.denominator_addition",
                 true,
+                QuestionVisibility.RESTRICTED,
                 teacherId,
                 courseId,
                 null,

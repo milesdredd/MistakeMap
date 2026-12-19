@@ -3,6 +3,7 @@ package com.mistakemap.performance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,10 +46,16 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    void teacherCreatesQuestionAndStudentsOnlySeeOwnPerformance() throws Exception {
+    void teacherCreatesCourseQuestionAndStudentsOnlySeeOwnPerformance() throws Exception {
         MockHttpSession teacherSession = login("demo_teacher");
+        long courseId = createCourse(teacherSession, "Foundation Course", "FOUNDATION");
+        MockHttpSession studentOneSession = login("demo_student_1");
+        MockHttpSession studentTwoSession = login("demo_student_2");
+        assignCourse(studentOneSession, courseId);
+        assignCourse(studentTwoSession, courseId);
 
-        MvcResult createdResult = mockMvc.perform(post("/api/v1/teacher/questions")
+        MvcResult createdResult = mockMvc.perform(post(
+                        "/api/v1/teacher/courses/{courseId}/questions", courseId)
                         .session(teacherSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -68,6 +75,8 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.primaryMisconceptionKey")
                         .value("general.unclassified_error"))
                 .andExpect(jsonPath("$.createdBy").isNumber())
+                .andExpect(jsonPath("$.courseId").value(courseId))
+                .andExpect(jsonPath("$.visibility").value("RESTRICTED"))
                 .andReturn();
         long questionId = ((Number) JsonPath.read(
                 createdResult.getResponse().getContentAsString(), "$.id"
@@ -77,9 +86,6 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(questionId))
                 .andExpect(jsonPath("$[0].correctAnswer").value("4"));
-
-        MockHttpSession studentOneSession = login("demo_student_1");
-        MockHttpSession studentTwoSession = login("demo_student_2");
 
         mockMvc.perform(post("/api/v1/teacher/questions")
                         .session(studentOneSession)
@@ -174,6 +180,38 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
         mockMvc.perform(get("/api/v1/teacher/students/{studentId}/performance", studentOneId)
                         .session(studentTwoSession))
                 .andExpect(status().isForbidden());
+    }
+
+    private long createCourse(
+            MockHttpSession teacherSession,
+            String name,
+            String exam
+    ) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/teacher/courses")
+                        .session(teacherSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "%s",
+                                  "exam": "%s"
+                                }
+                                """.formatted(name, exam)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(
+                result.getResponse().getContentAsString(), "$.id"
+        )).longValue();
+    }
+
+    private void assignCourse(MockHttpSession studentSession, long courseId)
+            throws Exception {
+        mockMvc.perform(put("/api/v1/students/me/course")
+                        .session(studentSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"courseId": %d}
+                                """.formatted(courseId)))
+                .andExpect(status().isOk());
     }
 
     private MockHttpSession login(String username) throws Exception {

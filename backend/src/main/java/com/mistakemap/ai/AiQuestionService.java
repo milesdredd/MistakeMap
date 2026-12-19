@@ -9,6 +9,7 @@ import com.mistakemap.catalog.MisconceptionCatalog;
 import com.mistakemap.catalog.MisconceptionCatalogRepository;
 import com.mistakemap.catalog.Question;
 import com.mistakemap.catalog.QuestionRepository;
+import com.mistakemap.catalog.QuestionVisibility;
 import com.mistakemap.catalog.TeacherQuestionResponse;
 import com.mistakemap.catalog.TeacherQuestionService;
 import com.mistakemap.course.Course;
@@ -126,6 +127,7 @@ public class AiQuestionService {
     ) {
         Course course = courseService.requireOwnedCourse(teacher, courseId);
         Question baseQuestion = questionRepository.findById(questionId)
+                .filter(question -> question.getVisibility() == QuestionVisibility.RESTRICTED)
                 .filter(question -> courseId.equals(question.getCourseId()))
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND,
@@ -144,9 +146,11 @@ public class AiQuestionService {
             );
         }
 
-        StudentPerformanceResponse performance = performanceService.describeStudentById(studentId);
-        List<Attempt> recentAttempts = attemptRepository.findRecentByStudentId(
+        StudentPerformanceResponse performance = performanceService
+                .describeStudentForTeacher(teacher, studentId);
+        List<Attempt> recentAttempts = attemptRepository.findRecentVisibleToTeacherForStudent(
                 studentId,
+                teacher.getId(),
                 PageRequest.of(0, RECENT_ATTEMPT_LIMIT)
         );
         String userPrompt = buildUserPrompt(
@@ -173,6 +177,7 @@ public class AiQuestionService {
     ) {
         courseService.requireOwnedCourse(teacher, context.courseId());
         Question baseQuestion = questionRepository.findById(context.questionId())
+                .filter(question -> question.getVisibility() == QuestionVisibility.RESTRICTED)
                 .filter(question -> context.courseId().equals(question.getCourseId()))
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND,
@@ -214,6 +219,7 @@ public class AiQuestionService {
                 draft.explanation(),
                 misconception.getKey(),
                 true,
+                QuestionVisibility.RESTRICTED,
                 teacher.getId(),
                 context.courseId(),
                 options.get(0),

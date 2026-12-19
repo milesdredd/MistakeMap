@@ -57,35 +57,77 @@ public class StudentPerformanceService {
 
     @Transactional(readOnly = true)
     public StudentPerformanceResponse describe(AppUser student) {
+        return describe(student, null);
+    }
+
+    @Transactional(readOnly = true)
+    public StudentPerformanceResponse describeForTeacher(AppUser teacher, AppUser student) {
+        return describe(student, teacher.getId());
+    }
+
+    private StudentPerformanceResponse describe(AppUser student, Long teacherId) {
         Long studentId = student.getId();
-        long totalAttempts = attemptRepository.countByStudentId(studentId);
-        long correctAttempts = attemptRepository.countByStudentIdAndCorrectTrue(studentId);
+        long totalAttempts = teacherId == null
+                ? attemptRepository.countByStudentId(studentId)
+                : attemptRepository.countVisibleToTeacherForStudent(studentId, teacherId);
+        long correctAttempts = teacherId == null
+                ? attemptRepository.countByStudentIdAndCorrectTrue(studentId)
+                : attemptRepository.countCorrectVisibleToTeacherForStudent(studentId, teacherId);
         long incorrectAttempts = Math.max(0, totalAttempts - correctAttempts);
         double accuracyPercent = totalAttempts == 0
                 ? 0.0
                 : Math.round((correctAttempts * 10000.0) / totalAttempts) / 100.0;
-        Double rawAverageConfidence = attemptRepository
-                .findAverageConfidenceByStudentId(studentId);
+        Double rawAverageConfidence = teacherId == null
+                ? attemptRepository.findAverageConfidenceByStudentId(studentId)
+                : attemptRepository.findAverageConfidenceVisibleToTeacherForStudent(
+                        studentId,
+                        teacherId
+                );
         double averageConfidence = rawAverageConfidence == null
                 ? 0.0
                 : Math.round(rawAverageConfidence * 100.0) / 100.0;
-        Double rawAverageTime = attemptRepository
-                .findAverageTimeTakenSecondsByStudentId(studentId);
+        Double rawAverageTime = teacherId == null
+                ? attemptRepository.findAverageTimeTakenSecondsByStudentId(studentId)
+                : attemptRepository.findAverageTimeTakenSecondsVisibleToTeacherForStudent(
+                        studentId,
+                        teacherId
+                );
         double averageTimeTakenSeconds = rawAverageTime == null
                 ? 0.0
                 : Math.round(rawAverageTime * 100.0) / 100.0;
         long marks = correctAttempts;
         double percentage = accuracyPercent;
-        Instant lastAttemptAt = attemptRepository.findLastSubmittedAtByStudentId(studentId);
+        Instant lastAttemptAt = teacherId == null
+                ? attemptRepository.findLastSubmittedAtByStudentId(studentId)
+                : attemptRepository.findLastSubmittedAtVisibleToTeacherForStudent(
+                        studentId,
+                        teacherId
+                );
 
-        List<AttemptPerformance> recentAttempts = attemptRepository
-                .findRecentByStudentId(studentId, PageRequest.of(0, RECENT_ATTEMPT_LIMIT))
+        List<AttemptPerformance> recentAttempts = (teacherId == null
+                ? attemptRepository.findRecentByStudentId(
+                        studentId,
+                        PageRequest.of(0, RECENT_ATTEMPT_LIMIT)
+                )
+                : attemptRepository.findRecentVisibleToTeacherForStudent(
+                        studentId,
+                        teacherId,
+                        PageRequest.of(0, RECENT_ATTEMPT_LIMIT)
+                ))
                 .stream()
                 .map(this::toAttemptPerformance)
                 .toList();
 
-        List<StudentMisconception> confirmed = misconceptionRepository
-                .findConfirmedByStudentId(studentId, ConfirmationState.CONFIRMED);
+        List<StudentMisconception> confirmed = teacherId == null
+                ? misconceptionRepository.findConfirmedByStudentId(
+                        studentId,
+                        ConfirmationState.CONFIRMED
+                )
+                : misconceptionRepository.findConfirmedVisibleToTeacherForStudent(
+                        studentId,
+                        teacherId,
+                        ConfirmationState.CONFIRMED
+                );
         Map<String, Long> confirmedCounts = new LinkedHashMap<>();
         for (StudentMisconception misconception : confirmed) {
             String key = misconception.getConfirmedMisconceptionKey();
@@ -107,8 +149,9 @@ public class StudentPerformanceService {
         long masteredCount = 0;
         for (Map.Entry<String, Long> entry : confirmedCounts.entrySet()) {
             String key = entry.getKey();
-            MasteryService.MasterySnapshot snapshot =
-                    masteryService.getSnapshot(studentId, key);
+            MasteryService.MasterySnapshot snapshot = teacherId == null
+                    ? masteryService.getSnapshot(studentId, key)
+                    : masteryService.getSnapshotForTeacher(teacherId, studentId, key);
             boolean mastered = MasteryService.STATUS_MASTERED.equals(snapshot.status());
             if (mastered) {
                 masteredCount += 1;
@@ -157,34 +200,74 @@ public class StudentPerformanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<StudentPerformanceResponse> describeAllStudents(Long courseId) {
-        if (courseId == null) {
-            return describeAllStudents();
+    public List<StudentPerformanceResponse> describeAllStudents(
+            AppUser teacher,
+            Long courseId
+    ) {
+        if (courseId != null) {
+            Course course = requireOwnedCourse(teacher, courseId);
+            return userRepository
+                    .findAllByRoleAndCourseIdOrderByUsernameAsc(
+                            UserRole.STUDENT,
+                            course.getId()
+                    )
+                    .stream()
+                    .map(student -> describeForTeacher(teacher, student))
+                    .toList();
         }
-        return userRepository
-                .findAllByRoleAndCourseIdOrderByUsernameAsc(UserRole.STUDENT, courseId)
-                .stream()
-                .map(this::describe)
+        List<Course> ownedCourses = courseRepository
+                .findAllByCreatedByOrderByIdDesc(teacher.getId());
+        if (ownedCourses.isEmpty()) {
+            return List.of();
+        }
+        List<AppUser> students = new ArrayList<>();
+        for (Course course : ownedCourses) {
+            students.addAll(userRepository.findAllByRoleAndCourseIdOrderByUsernameAsc(
+                    UserRole.STUDENT,
+                    course.getId()
+            ));
+        }
+        students.sort(Comparator.comparing(AppUser::getUsername));
+        return students.stream()
+                .map(student -> describeForTeacher(teacher, student))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public List<StudentPerformanceResponse> describeAllStudents() {
-        return userRepository.findAllByRoleOrderByUsernameAsc(UserRole.STUDENT)
-                .stream()
-                .map(this::describe)
-                .toList();
+    public StudentPerformanceResponse describeStudentForTeacher(
+            AppUser teacher,
+            Long studentId
+    ) {
+        AppUser student = findStudent(studentId);
+        if (student.getCourseId() == null) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Student access required");
+        }
+        requireOwnedCourse(teacher, student.getCourseId());
+        return describeForTeacher(teacher, student);
     }
 
-    @Transactional(readOnly = true)
-    public StudentPerformanceResponse describeStudentById(Long studentId) {
-        AppUser student = userRepository.findById(studentId)
+    private AppUser findStudent(Long studentId) {
+        return userRepository.findById(studentId)
                 .filter(user -> user.getRole() == UserRole.STUDENT)
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND,
                         "Student not found"
                 ));
-        return describe(student);
+    }
+
+    private Course requireOwnedCourse(AppUser teacher, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Course not found"
+                ));
+        if (teacher == null
+                || teacher.getId() == null
+                || course.getCreatedBy() == null
+                || !course.getCreatedBy().equals(teacher.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Course access required");
+        }
+        return course;
     }
 
     private AttemptPerformance toAttemptPerformance(Attempt attempt) {
