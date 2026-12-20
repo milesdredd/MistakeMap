@@ -220,6 +220,10 @@ public class Question {
         return courseId;
     }
 
+    public void setCourseId(Long courseId) {
+        this.courseId = courseId;
+    }
+
     public Long getParentQuestionId() {
         return parentQuestionId;
     }

@@ -178,6 +178,30 @@ public class TeacherQuestionService {
         return TeacherQuestionResponse.from(question);
     }
 
+    @Transactional
+    public TeacherQuestionResponse assignQuestionToCourse(
+            AppUser teacher,
+            Long questionId,
+            Long courseId
+    ) {
+        Course course = courseService.requireOwnedCourse(teacher, courseId);
+        Question question = questionRepository.findById(questionId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Question not found"
+                ));
+        if (question.getCreatedBy() == null
+                || !question.getCreatedBy().equals(teacher.getId())) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "You do not own this question"
+                );
+        }
+        question.setCourseId(course.getId());
+        questionRepository.save(question);
+        return TeacherQuestionResponse.from(question);
+    }
+
     @Transactional(readOnly = true)
     public List<TeacherQuestionResponse> listCourseQuestions(
             AppUser teacher,

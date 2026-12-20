@@ -145,7 +145,7 @@ public class AiQuestionService {
             );
         }
 
-        StudentPerformanceResponse performance = performanceService.describeStudentById(studentId);
+        StudentPerformanceResponse performance = performanceService.describe(student);
         List<Attempt> recentAttempts = attemptRepository.findRecentByStudentId(
                 studentId,
                 PageRequest.of(0, RECENT_ATTEMPT_LIMIT)
