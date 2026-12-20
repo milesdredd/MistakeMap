@@ -85,14 +85,15 @@ Frontend (React/Vite) → Backend (Java 21, Spring Boot 4.2, PostgreSQL) → Gen
 ```
 .
 ├── README.md            # this file
-├── banner.png           # buildathon banner image
+├── readme-banner.jpg    # buildathon banner image
 ├── .env.example         # every key the app needs, no values
 ├── .gitignore           # includes .env
-├── compose.yaml         # local docker-compose for backend + database
+├── compose.yaml         # Docker Compose for local PostgreSQL
 ├── docs/
-│   ├── slides.pdf       # the Buildathon presentation template, filled in
+│   ├── slides.pptx      # the Buildathon presentation
 │   └── architecture.png # one diagram of how it works
 ├── backend/
+│   ├── Dockerfile       # backend container image
 │   ├── src/main/java/com/mistakemap/
 │   │   ├── ai/              # AI question generation (AiClient, AiQuestionService)
 │   │   ├── catalog/         # Question entity, repository, StudentPracticeService/Controller
@@ -118,17 +119,34 @@ cd <project>
 cp .env.example .env    # add GENIFFY_API_KEY and any other keys
 ```
 
-**Backend:**
+**1. Start PostgreSQL (Docker):**
+```bash
+docker compose up -d
+```
+This starts Postgres on `localhost:5433` (as configured in `compose.yaml` and `.env.example`).
+
+**2. Backend:**
 ```bash
 cd backend
 ./mvnw spring-boot:run   # or mvn spring-boot:run
 ```
+The API runs on `http://localhost:8080` by default (`SERVER_PORT` in `.env.example`).
 
-**Frontend:**
+**3. Frontend:**
 ```bash
 cd frontend
 npm install && npm run dev
 ```
+The Vite dev server runs on `http://localhost:5173` and proxies `/api` to the backend.
+
+**Optional: run the backend as a Docker container**
+```bash
+docker build -t mistakemap-backend ./backend
+docker run --rm -p 8080:10000 --env-file .env \
+  -e DB_URL=jdbc:postgresql://host.docker.internal:5433/mistakemap \
+  mistakemap-backend
+```
+(On Linux, add `--add-host=host.docker.internal:host-gateway` if needed.)
 
 Never commit `.env`. Keep `GENIFFY_API_KEY` and other secrets in server code only.
 
@@ -143,6 +161,7 @@ Never commit `.env`. Keep `GENIFFY_API_KEY` and other secrets in server code onl
 | Database | PostgreSQL with Flyway migrations |
 | AI model | Gemini-compatible endpoint (AI_API_KEY) |
 | Memory | Geniffy |
+| Local infra | Docker / Docker Compose (PostgreSQL), backend Dockerfile |
 
 ---
 
