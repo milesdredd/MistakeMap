@@ -4,11 +4,13 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
+@Lazy(false)
 @ConditionalOnProperty(
         prefix = "geniffy.sync",
         name = "scheduler-enabled",
@@ -25,8 +27,8 @@ public class GeniffyMemorySyncScheduler {
     private final GeniffyMemoryService memoryService;
 
     public GeniffyMemorySyncScheduler(
-            GeniffyMemorySyncRepository syncRepository,
-            GeniffyMemoryService memoryService
+            @Lazy GeniffyMemorySyncRepository syncRepository,
+            @Lazy GeniffyMemoryService memoryService
     ) {
         this.syncRepository = syncRepository;
         this.memoryService = memoryService;
