@@ -333,8 +333,8 @@ function MasteryProgress({ state, onRetry }) {
       {!confirmed ? (
         <div className="state-block state-empty state-compact">
           <p>
-            Confirm a proposed misconception after an incorrect answer to start
-            tracking mastery progress.
+            Answer an incorrect question to have its misconception marked and
+            start tracking mastery progress.
           </p>
         </div>
       ) : (
@@ -597,7 +597,7 @@ function AttemptResult({
         <p>
           {attempt.correct
             ? 'Nice work. This question will be excluded from your next adaptive list.'
-            : 'Not quite — that is useful information. Review the proposed misconception below, then confirm it if it fits your reasoning.'}
+            : 'Not quite — that is useful information. The misconception for this topic has been marked in your weaknesses below.'}
         </p>
       </div>
 
@@ -1637,7 +1637,7 @@ function StudentWorkspace({ student, onUnauthorized }) {
           )}
           {practiceStatus !== 'loading' && practiceWeaknesses.length === 0 && practiceQuestions.length === 0 && (
             <div className="state-block state-empty state-compact">
-              <p>No confirmed weaknesses yet. Answer questions and confirm misconceptions first.</p>
+              <p>No weaknesses yet. Answer a question incorrectly and its topic misconception will be marked automatically.</p>
             </div>
           )}
           {practiceQuestions.length > 0 && (

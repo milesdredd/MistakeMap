@@ -65,12 +65,6 @@ class GeniffyMemorySyncRetryIntegrationTest {
     @Test
     void schedulerRetriesPendingWriteWithStableExternalIdUntilSynced() throws Exception {
         MockHttpSession session = login();
-        long attemptId = submitWrongAttempt(session);
-        long misconceptionId = jdbcTemplate.queryForObject(
-                "SELECT id FROM student_misconception WHERE attempt_id = ?",
-                Long.class,
-                attemptId
-        );
 
         when(geniffyClient.addMemory(anyString(), any()))
                 .thenThrow(new GeniffyException(
@@ -81,14 +75,12 @@ class GeniffyMemorySyncRetryIntegrationTest {
                 ))
                 .thenReturn(new GeniffyDtos.SourceResponse(null));
 
-        mockMvc.perform(post("/api/v1/attempts/{id}/confirm-analysis", attemptId)
-                        .session(session)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"confirmedMisconceptionKey":"arithmetic.denominator_addition"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"));
+        long attemptId = submitWrongAttempt(session);
+        long misconceptionId = jdbcTemplate.queryForObject(
+                "SELECT id FROM student_misconception WHERE attempt_id = ?",
+                Long.class,
+                attemptId
+        );
 
         assertThat(syncStatus(misconceptionId)).isEqualTo("PENDING");
         assertThat(syncAttemptCount(misconceptionId)).isEqualTo(1);

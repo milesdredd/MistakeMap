@@ -115,7 +115,11 @@ public class AttemptService {
             masteryService.recordQualifyingAttempt(attempt);
         } else {
             misconceptionAnalyzer.analyze(question, submittedAnswer, false)
-                    .ifPresent(proposedKey -> createProposal(attempt, proposedKey, now));
+                    .ifPresent(proposedKey -> confirmMisconception(
+                            attempt,
+                            proposedKey,
+                            now
+                    ));
         }
 
         return new SubmissionResult(toResponse(attempt), true);
@@ -151,14 +155,17 @@ public class AttemptService {
         }
 
         if (misconception.getConfirmationState() == ConfirmationState.CONFIRMED) {
-            if (confirmedKey.equals(misconception.getConfirmedMisconceptionKey())) {
+            String currentKey = misconception.getConfirmedMisconceptionKey();
+            if (confirmedKey.equals(currentKey)) {
                 geniffyMemoryService.registerPendingWrite(misconception.getId());
                 scheduleConfirmedMemoryWrite(misconception.getId());
                 return toResponse(attempt);
             }
-            throw new ApiException(
-                    HttpStatus.CONFLICT,
-                    "Misconception analysis was already confirmed"
+            return correctConfirmedMisconception(
+                    attempt,
+                    misconception,
+                    currentKey,
+                    confirmedKey
             );
         }
 
@@ -195,17 +202,58 @@ public class AttemptService {
         geniffyMemoryService.saveConfirmedMisconception(misconceptionId);
     }
 
-    private void createProposal(Attempt attempt, String proposedKey, Instant proposedAt) {
-        if (!catalogRepository.existsById(proposedKey)) {
+    /**
+     * Records the misconception detected for an incorrect answer and confirms it immediately,
+     * so the student's weaknesses and mastery progress are updated without a manual step.
+     */
+    private void confirmMisconception(Attempt attempt, String misconceptionKey, Instant confirmedAt) {
+        if (!catalogRepository.existsById(misconceptionKey)) {
             throw new IllegalStateException(
-                    "Misconception analyzer returned an unknown key: " + proposedKey
+                    "Misconception analyzer returned an unknown key: " + misconceptionKey
             );
         }
-        misconceptionRepository.save(new StudentMisconception(
+        StudentMisconception misconception = new StudentMisconception(
                 attempt,
-                proposedKey,
-                proposedAt
+                misconceptionKey,
+                confirmedAt
+        );
+        misconception.confirm(misconceptionKey, confirmedAt);
+        misconceptionRepository.saveAndFlush(misconception);
+        masteryEventRepository.save(new MasteryEvent(
+                attempt.getStudent(),
+                attempt,
+                misconceptionKey,
+                MasteryEvent.CONFIRMED,
+                confirmedAt
         ));
+        geniffyMemoryService.registerPendingWrite(misconception.getId());
+        scheduleConfirmedMemoryWrite(misconception.getId());
+    }
+
+    private AttemptResponse correctConfirmedMisconception(
+            Attempt attempt,
+            StudentMisconception misconception,
+            String currentKey,
+            String correctedKey
+    ) {
+        Instant correctedAt = Instant.now();
+        misconception.confirm(correctedKey, correctedAt);
+        misconceptionRepository.save(misconception);
+        masteryEventRepository.deleteByAttemptAndMisconceptionKeyAndEventType(
+                attempt.getId(),
+                currentKey,
+                MasteryEvent.CONFIRMED
+        );
+        masteryEventRepository.save(new MasteryEvent(
+                attempt.getStudent(),
+                attempt,
+                correctedKey,
+                MasteryEvent.CONFIRMED,
+                correctedAt
+        ));
+        geniffyMemoryService.resetPendingWrite(misconception.getId());
+        scheduleConfirmedMemoryWrite(misconception.getId());
+        return toResponse(attempt);
     }
 
     private AppUser lockCurrentStudent(AppUser currentStudent) {

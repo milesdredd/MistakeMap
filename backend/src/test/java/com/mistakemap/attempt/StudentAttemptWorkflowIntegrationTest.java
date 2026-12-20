@@ -142,7 +142,7 @@ class StudentAttemptWorkflowIntegrationTest {
     }
 
     @Test
-    void wrongAttemptProposesMisconceptionAndCanBeConfirmedIdempotently() throws Exception {
+    void wrongAttemptAutoConfirmsMisconceptionAndCanBeCorrected() throws Exception {
         MockHttpSession session = login("demo_student_1");
 
         MvcResult submission = mockMvc.perform(post("/api/v1/attempts")
@@ -152,11 +152,13 @@ class StudentAttemptWorkflowIntegrationTest {
                         .content(submitPayload(fractionsQuestionId(), "2/5")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.correct").value(false))
-                .andExpect(jsonPath("$.analysis.status").value("PROPOSED"))
+                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.analysis.proposed.key")
                         .value("arithmetic.denominator_addition"))
-                .andExpect(jsonPath("$.analysis.confirmed").value(nullValue()))
+                .andExpect(jsonPath("$.analysis.confirmed.key")
+                        .value("arithmetic.denominator_addition"))
                 .andExpect(jsonPath("$.analysis.corrected").value(false))
+                .andExpect(jsonPath("$.analysis.confirmedAt").isNotEmpty())
                 .andReturn();
 
         long attemptId = jsonLong(submission.getResponse().getContentAsString(), "$.id");
@@ -180,24 +182,25 @@ class StudentAttemptWorkflowIntegrationTest {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"confirmedMisconceptionKey":"arithmetic.denominator_addition"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"));
-
-        mockMvc.perform(post("/api/v1/attempts/{id}/confirm-analysis", attemptId)
-                        .session(session)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
                                 {"confirmedMisconceptionKey":"arithmetic.common_denominator_error"}
                                 """))
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.analysis.confirmed.key")
+                        .value("arithmetic.common_denominator_error"))
+                .andExpect(jsonPath("$.analysis.corrected").value(true));
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM mastery_event WHERE attempt_id = ? AND event_type = 'CONFIRMED'",
                 Long.class,
                 attemptId
         )).isEqualTo(1);
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT misconception_key FROM mastery_event WHERE attempt_id = ? AND event_type = 'CONFIRMED'",
+                String.class,
+                attemptId
+        )).isEqualTo("arithmetic.common_denominator_error");
     }
 
     @Test

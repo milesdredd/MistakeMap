@@ -55,6 +55,13 @@ public class GeniffyMemorySync {
         this.updatedAt = now;
     }
 
+    public void reopenForRewrite(Instant now) {
+        this.status = GeniffyMemorySyncStatus.PENDING;
+        this.attemptCount = 0;
+        this.lastErrorCode = null;
+        this.updatedAt = now;
+    }
+
     public void recordSuccess(Instant now) {
         this.status = GeniffyMemorySyncStatus.SYNCED;
         this.lastSuccessAt = now;

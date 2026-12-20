@@ -69,8 +69,8 @@ function PerformanceBody({ data }) {
       <h3 className="perf-section-title">Confirmed misconceptions</h3>
       {misconceptions.length === 0 ? (
         <p className="form-hint">
-          No confirmed misconceptions yet. They appear after you confirm a
-          proposed misconception on an incorrect answer.
+          No misconceptions recorded yet. Each incorrect answer automatically
+          marks its topic misconception here.
         </p>
       ) : (
         <ul className="perf-list">

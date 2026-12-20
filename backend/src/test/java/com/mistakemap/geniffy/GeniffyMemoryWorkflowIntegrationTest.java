@@ -71,14 +71,9 @@ class GeniffyMemoryWorkflowIntegrationTest {
     void confirmedMisconceptionWritesOneDeterministicMemory() throws Exception {
         MockHttpSession session = login("demo_student_1");
         long studentId = studentId("demo_student_1");
+        verifyNoInteractions(geniffyClient);
         long attemptId = submitWrongAttempt(session, "b3-confirm-once");
         long misconceptionId = misconceptionId(attemptId);
-
-        verifyNoInteractions(geniffyClient);
-
-        confirm(session, attemptId, "arithmetic.denominator_addition")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"));
 
         ArgumentCaptor<String> spaceCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<GeniffyDtos.AddMemoryRequest> requestCaptor =
@@ -116,23 +111,28 @@ class GeniffyMemoryWorkflowIntegrationTest {
         verify(geniffyClient, times(1)).addMemory(anyString(), any());
 
         confirm(session, attemptId, "arithmetic.common_denominator_error")
-                .andExpect(status().isConflict());
-        verify(geniffyClient, times(1)).addMemory(anyString(), any());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.analysis.confirmed.key")
+                        .value("arithmetic.common_denominator_error"))
+                .andExpect(jsonPath("$.analysis.corrected").value(true));
+        verify(geniffyClient, times(2)).addMemory(anyString(), any());
     }
 
     @Test
-    void unconfirmedProposalsAndCorrectAttemptsDoNotWriteMemory() throws Exception {
+    void incorrectAnswersAutoConfirmAndCorrectAttemptsDoNotWriteMemory() throws Exception {
         MockHttpSession session = login("demo_student_1");
 
         submitWrongAttempt(session, "b3-unconfirmed");
-        verifyNoInteractions(geniffyClient);
+        verify(geniffyClient, times(1)).addMemory(anyString(), any());
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM geniffy_memory_sync sync
                 JOIN student_misconception sm ON sm.id = sync.misconception_id
                 JOIN attempt a ON a.id = sm.attempt_id
                 WHERE a.idempotency_key = 'b3-unconfirmed'
-                """, Long.class)).isZero();
+                  AND sync.status = 'SYNCED'
+                """, Long.class)).isEqualTo(1);
 
         MvcResult correct = mockMvc.perform(post("/api/v1/attempts")
                         .session(session)
@@ -146,7 +146,7 @@ class GeniffyMemoryWorkflowIntegrationTest {
 
         confirm(session, correctAttemptId, "arithmetic.denominator_addition")
                 .andExpect(status().isConflict());
-        verifyNoInteractions(geniffyClient);
+        verify(geniffyClient, times(1)).addMemory(anyString(), any());
     }
 
     @Test
@@ -172,16 +172,11 @@ class GeniffyMemoryWorkflowIntegrationTest {
     @Test
     void geniffyFailureDoesNotUndoCommittedLocalConfirmation() throws Exception {
         MockHttpSession session = login("demo_student_1");
-        long attemptId = submitWrongAttempt(session, "b3-outage");
         doThrow(new GeniffyException(503, "req_123", "Geniffy request failed with status 503", null))
                 .when(geniffyClient)
                 .addMemory(anyString(), any());
 
-        confirm(session, attemptId, "arithmetic.denominator_addition")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"))
-                .andExpect(jsonPath("$.analysis.confirmed.key")
-                        .value("arithmetic.denominator_addition"));
+        long attemptId = submitWrongAttempt(session, "b3-outage");
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT confirmation_state FROM student_misconception WHERE attempt_id = ?",
@@ -207,8 +202,6 @@ class GeniffyMemoryWorkflowIntegrationTest {
     @Test
     void failedWriteIsRetriedWithStableExternalIdAndBecomesSynced() throws Exception {
         MockHttpSession session = login("demo_student_1");
-        long attemptId = submitWrongAttempt(session, "b6-retry-success");
-        long misconceptionId = misconceptionId(attemptId);
 
         when(geniffyClient.addMemory(anyString(), any()))
                 .thenThrow(new GeniffyException(
@@ -219,8 +212,8 @@ class GeniffyMemoryWorkflowIntegrationTest {
                 ))
                 .thenReturn(new GeniffyDtos.SourceResponse(null));
 
-        confirm(session, attemptId, "arithmetic.denominator_addition")
-                .andExpect(status().isOk());
+        long attemptId = submitWrongAttempt(session, "b6-retry-success");
+        long misconceptionId = misconceptionId(attemptId);
         assertThat(syncStatus(misconceptionId)).isEqualTo("PENDING");
         assertThat(syncAttemptCount(misconceptionId)).isEqualTo(1);
 
@@ -245,8 +238,6 @@ class GeniffyMemoryWorkflowIntegrationTest {
     @Test
     void repeatedFailedRetriesAreBoundedAndLeaveLocalConfirmationIntact() throws Exception {
         MockHttpSession session = login("demo_student_1");
-        long attemptId = submitWrongAttempt(session, "b6-retry-exhausted");
-        long misconceptionId = misconceptionId(attemptId);
 
         when(geniffyClient.addMemory(anyString(), any()))
                 .thenThrow(new GeniffyException(
@@ -256,7 +247,11 @@ class GeniffyMemoryWorkflowIntegrationTest {
                         null
                 ));
 
-        for (int attempt = 1; attempt <= GeniffyMemoryService.MAX_SYNC_ATTEMPTS; attempt++) {
+        long attemptId = submitWrongAttempt(session, "b6-retry-exhausted");
+        long misconceptionId = misconceptionId(attemptId);
+        assertThat(syncAttemptCount(misconceptionId)).isEqualTo(1);
+
+        for (int attempt = 2; attempt <= GeniffyMemoryService.MAX_SYNC_ATTEMPTS; attempt++) {
             confirm(session, attemptId, "arithmetic.denominator_addition")
                     .andExpect(status().isOk());
             assertThat(syncAttemptCount(misconceptionId)).isEqualTo(attempt);

@@ -65,6 +65,23 @@ public class GeniffyMemoryService {
         syncRepository.save(new GeniffyMemorySync(misconceptionId, Instant.now()));
     }
 
+    /**
+     * Reopens an already synced misconception so a corrected confirmation is written again.
+     */
+    public void resetPendingWrite(Long misconceptionId) {
+        if (misconceptionId == null) {
+            return;
+        }
+        GeniffyMemorySync sync = syncRepository.findById(misconceptionId)
+                .orElse(null);
+        if (sync == null) {
+            syncRepository.save(new GeniffyMemorySync(misconceptionId, Instant.now()));
+            return;
+        }
+        sync.reopenForRewrite(Instant.now());
+        syncRepository.save(sync);
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveConfirmedMisconception(Long misconceptionId) {
         if (misconceptionId == null) {

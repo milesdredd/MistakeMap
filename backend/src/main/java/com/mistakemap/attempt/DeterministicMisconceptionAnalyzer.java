@@ -16,6 +16,7 @@ public class DeterministicMisconceptionAnalyzer implements MisconceptionAnalyzer
         if (correct) {
             return Optional.empty();
         }
-        return Optional.of(question.getPrimaryMisconceptionKey());
+        return Optional.ofNullable(question.getPrimaryMisconceptionKey())
+                .filter(key -> !key.isBlank());
     }
 }
