@@ -66,11 +66,11 @@ function PerformanceBody({ data }) {
 
       <PerformanceCharts performance={data} resetKey={data.studentId} />
 
-      <h3 className="perf-section-title">Confirmed misconceptions</h3>
+      <h3 className="perf-section-title">Weakness topics</h3>
       {misconceptions.length === 0 ? (
         <p className="form-hint">
-          No misconceptions recorded yet. Each incorrect answer automatically
-          marks its topic misconception here.
+          No weakness topics yet. Each incorrect answer is analysed by AI to
+          identify the topic you are unable to solve.
         </p>
       ) : (
         <ul className="perf-list">

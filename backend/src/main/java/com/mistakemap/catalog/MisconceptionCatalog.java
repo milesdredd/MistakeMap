@@ -25,6 +25,18 @@ public class MisconceptionCatalog {
     protected MisconceptionCatalog() {
     }
 
+    public MisconceptionCatalog(
+            String key,
+            String label,
+            String description,
+            String examScope
+    ) {
+        this.key = key;
+        this.label = label;
+        this.description = description;
+        this.examScope = examScope;
+    }
+
     public String getKey() {
         return key;
     }

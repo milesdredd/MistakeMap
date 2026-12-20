@@ -1622,7 +1622,7 @@ function StudentWorkspace({ student, onUnauthorized }) {
           {practiceStatus !== 'loading' && practiceQuestions.length === 0 && practiceWeaknesses.length > 0 && (
             <>
               <p className="card-note">
-                {practiceWeaknesses.length} confirmed weakness{'s'} found.
+                {practiceWeaknesses.length} weakness topic{'s'} found.
                 Generate AI practice questions for your weakest topics.
               </p>
               <button
@@ -1637,7 +1637,7 @@ function StudentWorkspace({ student, onUnauthorized }) {
           )}
           {practiceStatus !== 'loading' && practiceWeaknesses.length === 0 && practiceQuestions.length === 0 && (
             <div className="state-block state-empty state-compact">
-              <p>No weaknesses yet. Answer a question incorrectly and its topic misconception will be marked automatically.</p>
+              <p>No weakness topics yet. Answer a question incorrectly and AI will identify the topic you could not solve.</p>
             </div>
           )}
           {practiceQuestions.length > 0 && (

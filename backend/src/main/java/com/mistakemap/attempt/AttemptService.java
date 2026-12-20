@@ -114,7 +114,7 @@ public class AttemptService {
         if (correct) {
             masteryService.recordQualifyingAttempt(attempt);
         } else {
-            misconceptionAnalyzer.analyze(question, submittedAnswer, false)
+            misconceptionAnalyzer.analyze(question, submittedAnswer, reasoning, false)
                     .ifPresent(proposedKey -> confirmMisconception(
                             attempt,
                             proposedKey,

@@ -11,6 +11,7 @@ public class DeterministicMisconceptionAnalyzer implements MisconceptionAnalyzer
     public Optional<String> analyze(
             Question question,
             String submittedAnswer,
+            String reasoning,
             boolean correct
     ) {
         if (correct) {

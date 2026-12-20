@@ -208,16 +208,16 @@ function PerformanceCharts({ performance, resetKey }) {
         )}
       </section>
 
-      <section className="chart-card" aria-label="Confirmed misconceptions bar chart">
+      <section className="chart-card" aria-label="Weakness topics bar chart">
         <div className="chart-heading">
           <p className="eyebrow">Bar chart</p>
-          <h3>Confirmed misconceptions</h3>
+          <h3>Weakness topics</h3>
         </div>
         <HorizontalBars
           items={confirmedBars}
           maxValue={maxConfirmed}
           progress={progress}
-          emptyMessage="No confirmed misconceptions yet."
+          emptyMessage="No weakness topics detected yet."
         />
       </section>
 
@@ -230,7 +230,7 @@ function PerformanceCharts({ performance, resetKey }) {
           items={masteryBars}
           maxValue={REQUIRED_QUALIFYING_ATTEMPTS}
           progress={progress}
-          emptyMessage="Mastery progress appears once a misconception is confirmed."
+          emptyMessage="Mastery progress appears once a weakness topic is detected."
         />
       </section>
     </div>

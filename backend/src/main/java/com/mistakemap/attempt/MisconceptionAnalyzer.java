@@ -5,5 +5,10 @@ import java.util.Optional;
 
 public interface MisconceptionAnalyzer {
 
-    Optional<String> analyze(Question question, String submittedAnswer, boolean correct);
+    Optional<String> analyze(
+            Question question,
+            String submittedAnswer,
+            String reasoning,
+            boolean correct
+    );
 }
