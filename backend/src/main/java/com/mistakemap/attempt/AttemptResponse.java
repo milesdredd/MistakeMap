@@ -12,6 +12,10 @@ public record AttemptResponse(
         boolean correct,
         Instant submittedAt,
         String idempotencyKey,
-        MisconceptionAnalysisResponse analysis
+        MisconceptionAnalysisResponse analysis,
+        String correctAnswer,
+        String explanation,
+        String aiFeedback,
+        String aiSolution
 ) {
 }

@@ -624,6 +624,33 @@ function AttemptResult({
         </div>
       </dl>
 
+      {!attempt.correct && (
+        <div className="analysis-box">
+          <div className="analysis-heading">
+            <span className="status-badge badge-proposed">Correct answer</span>
+          </div>
+          <p className="analysis-label">{attempt.correctAnswer || '—'}</p>
+          {attempt.aiFeedback && (
+            <>
+              <p className="form-hint">
+                <strong>AI evaluation of your answer</strong>
+              </p>
+              <p className="analysis-description">{attempt.aiFeedback}</p>
+            </>
+          )}
+          {(attempt.aiSolution || attempt.explanation) && (
+            <>
+              <p className="form-hint">
+                <strong>Verified solution</strong>
+              </p>
+              <p className="analysis-description">
+                {attempt.aiSolution || attempt.explanation}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+
       {!attempt.correct && analysis && (
         <div className="analysis-box">
           <div className="analysis-heading">

@@ -1,6 +1,7 @@
 package com.mistakemap.catalog;
 
 import com.mistakemap.ai.AiQuestionService;
+import com.mistakemap.ai.AiQuestionVerifier;
 import com.mistakemap.auth.AppUser;
 import com.mistakemap.course.Course;
 import com.mistakemap.course.CourseRepository;
@@ -25,6 +26,7 @@ public class TeacherQuestionService {
     private final CourseRepository courseRepository;
     private final TopicWeaknessCatalog topicWeaknessCatalog;
     private final AiQuestionService aiQuestionService;
+    private final AiQuestionVerifier questionVerifier;
     private final CourseService courseService;
 
     public TeacherQuestionService(
@@ -33,6 +35,7 @@ public class TeacherQuestionService {
             CourseRepository courseRepository,
             TopicWeaknessCatalog topicWeaknessCatalog,
             AiQuestionService aiQuestionService,
+            AiQuestionVerifier questionVerifier,
             CourseService courseService
     ) {
         this.questionRepository = questionRepository;
@@ -40,6 +43,7 @@ public class TeacherQuestionService {
         this.courseRepository = courseRepository;
         this.topicWeaknessCatalog = topicWeaknessCatalog;
         this.aiQuestionService = aiQuestionService;
+        this.questionVerifier = questionVerifier;
         this.courseService = courseService;
     }
 
@@ -122,6 +126,10 @@ public class TeacherQuestionService {
         }
 
         String explanation = normalize(request.explanation());
+        String prompt = requireTrimmed(request.prompt());
+        String topic = requireTrimmed(request.topic());
+        String subtopic = requireTrimmed(request.subtopic());
+        String difficulty = requireTrimmed(request.difficulty()).toUpperCase(Locale.ROOT);
         String misconceptionKey = normalize(request.primaryMisconceptionKey());
         if (TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(misconceptionKey)) {
             misconceptionKey = null;
@@ -129,23 +137,41 @@ public class TeacherQuestionService {
         if (explanation == null) {
             AiQuestionService.QuestionEnrichment enrichment =
                     aiQuestionService.enrichQuestion(
-                            requireTrimmed(request.prompt()),
+                            prompt,
                             normalizedOptions,
                             correctAnswer,
-                            requireTrimmed(request.topic()),
-                            requireTrimmed(request.subtopic()),
-                            requireTrimmed(request.difficulty()).toUpperCase(Locale.ROOT)
+                            topic,
+                            subtopic,
+                            difficulty
                     );
             explanation = enrichment.explanation();
             if (misconceptionKey == null) {
                 misconceptionKey = enrichment.misconceptionKey();
             }
         }
+        if (questionVerifier != null) {
+            AiQuestionVerifier.VerifiedQuestion verified = questionVerifier.verify(
+                    prompt,
+                    normalizedOptions,
+                    correctAnswer,
+                    explanation,
+                    topic,
+                    subtopic
+            );
+            if (verified != null) {
+                if (verified.correctAnswer() != null && !verified.correctAnswer().isBlank()) {
+                    correctAnswer = verified.correctAnswer();
+                }
+                if (verified.explanation() != null && !verified.explanation().isBlank()) {
+                    explanation = verified.explanation();
+                }
+            }
+        }
         final MisconceptionCatalog misconception;
         if (misconceptionKey == null) {
             misconception = topicWeaknessCatalog.ensureForTopic(
-                    requireTrimmed(request.topic()),
-                    requireTrimmed(request.subtopic()),
+                    topic,
+                    subtopic,
                     exam
             );
         } else {
@@ -161,10 +187,10 @@ public class TeacherQuestionService {
         Question question = new Question(
                 "teacher-" + UUID.randomUUID(),
                 exam,
-                requireTrimmed(request.topic()),
-                requireTrimmed(request.subtopic()),
-                requireTrimmed(request.difficulty()).toUpperCase(Locale.ROOT),
-                requireTrimmed(request.prompt()),
+                topic,
+                subtopic,
+                difficulty,
+                prompt,
                 answerType.toUpperCase(Locale.ROOT),
                 correctAnswer,
                 explanation,

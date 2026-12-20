@@ -50,6 +50,12 @@ public class Attempt {
     @Column(name = "idempotency_key", nullable = false, length = 100)
     private String idempotencyKey;
 
+    @Column(name = "ai_feedback", columnDefinition = "TEXT")
+    private String aiFeedback;
+
+    @Column(name = "ai_solution", columnDefinition = "TEXT")
+    private String aiSolution;
+
     protected Attempt() {
     }
 
@@ -113,5 +119,22 @@ public class Attempt {
 
     public String getIdempotencyKey() {
         return idempotencyKey;
+    }
+
+    public String getAiFeedback() {
+        return aiFeedback;
+    }
+
+    public String getAiSolution() {
+        return aiSolution;
+    }
+
+    public void recordAiFeedback(String feedback, String solution) {
+        this.aiFeedback = feedback;
+        this.aiSolution = solution;
+    }
+
+    public void markCorrect() {
+        this.correct = true;
     }
 }

@@ -57,6 +57,7 @@ public class AiQuestionService {
     private final AppUserRepository userRepository;
     private final MisconceptionCatalogRepository catalogRepository;
     private final TopicWeaknessCatalog topicWeaknessCatalog;
+    private final AiQuestionVerifier questionVerifier;
     private final StudentPerformanceService performanceService;
     private final AttemptRepository attemptRepository;
     private final CourseService courseService;
@@ -69,6 +70,7 @@ public class AiQuestionService {
             AppUserRepository userRepository,
             MisconceptionCatalogRepository catalogRepository,
             TopicWeaknessCatalog topicWeaknessCatalog,
+            AiQuestionVerifier questionVerifier,
             StudentPerformanceService performanceService,
             AttemptRepository attemptRepository,
             CourseService courseService,
@@ -79,6 +81,7 @@ public class AiQuestionService {
         this.userRepository = userRepository;
         this.catalogRepository = catalogRepository;
         this.topicWeaknessCatalog = topicWeaknessCatalog;
+        this.questionVerifier = questionVerifier;
         this.performanceService = performanceService;
         this.attemptRepository = attemptRepository;
         this.courseService = courseService;
@@ -214,6 +217,31 @@ public class AiQuestionService {
                                 baseQuestion.getExam()
                         ));
         List<String> options = draft.options();
+        String verifiedAnswer = options.get(draft.correctOptionIndex());
+        String verifiedExplanation = draft.explanation();
+        if (questionVerifier != null) {
+            AiQuestionVerifier.VerifiedQuestion verified = questionVerifier.verify(
+                    draft.prompt(),
+                    options,
+                    verifiedAnswer,
+                    verifiedExplanation,
+                    baseQuestion.getTopic(),
+                    baseQuestion.getSubtopic()
+            );
+            if (verified != null) {
+                if (verified.correctAnswer() != null
+                        && !verified.correctAnswer().isBlank()
+                        && options.stream().anyMatch(option ->
+                                option != null && option.strip().equalsIgnoreCase(
+                                        verified.correctAnswer().strip()))) {
+                    verifiedAnswer = verified.correctAnswer();
+                }
+                if (verified.explanation() != null
+                        && !verified.explanation().isBlank()) {
+                    verifiedExplanation = verified.explanation();
+                }
+            }
+        }
         Question variant = new Question(
                 "ai-" + UUID.randomUUID(),
                 baseQuestion.getExam(),
@@ -222,8 +250,8 @@ public class AiQuestionService {
                 draft.difficulty(),
                 draft.prompt(),
                 "MCQ",
-                options.get(draft.correctOptionIndex()),
-                draft.explanation(),
+                verifiedAnswer,
+                verifiedExplanation,
                 misconception.getKey(),
                 true,
                 QuestionVisibility.RESTRICTED,

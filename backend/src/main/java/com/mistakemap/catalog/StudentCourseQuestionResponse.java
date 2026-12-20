@@ -19,7 +19,11 @@ public record StudentCourseQuestionResponse(
         Boolean correct,
         String submittedAnswer,
         Long attemptId,
-        Instant submittedAt
+        Instant submittedAt,
+        String correctAnswer,
+        String explanation,
+        String aiFeedback,
+        String aiSolution
 ) {
 
     public static StudentCourseQuestionResponse from(Question question, Attempt attempt) {
@@ -38,7 +42,11 @@ public record StudentCourseQuestionResponse(
                 attempt == null ? null : attempt.isCorrect(),
                 attempt == null ? null : attempt.getSubmittedAnswer(),
                 attempt == null ? null : attempt.getId(),
-                attempt == null ? null : attempt.getSubmittedAt()
+                attempt == null ? null : attempt.getSubmittedAt(),
+                attempt == null ? null : question.getCorrectAnswer(),
+                attempt == null ? null : question.getExplanation(),
+                attempt == null ? null : attempt.getAiFeedback(),
+                attempt == null ? null : attempt.getAiSolution()
         );
     }
 }

@@ -224,6 +224,15 @@ public class Question {
         this.courseId = courseId;
     }
 
+    public void updateCorrectAnswer(String correctAnswer, String explanation) {
+        if (correctAnswer != null && !correctAnswer.isBlank()) {
+            this.correctAnswer = correctAnswer.strip();
+        }
+        if (explanation != null && !explanation.isBlank()) {
+            this.explanation = explanation.strip();
+        }
+    }
+
     public Long getParentQuestionId() {
         return parentQuestionId;
     }

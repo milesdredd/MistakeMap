@@ -1,6 +1,7 @@
 package com.mistakemap.catalog;
 
 import com.mistakemap.ai.AiClient;
+import com.mistakemap.ai.AiQuestionVerifier;
 import com.mistakemap.attempt.StudentMisconceptionRepository;
 import com.mistakemap.auth.AppUser;
 import com.mistakemap.auth.UserRole;
@@ -28,6 +29,7 @@ public class StudentPracticeService {
     private final QuestionRepository questionRepository;
     private final MisconceptionCatalogRepository catalogRepository;
     private final AiClient aiClient;
+    private final AiQuestionVerifier questionVerifier;
     private final StudentMisconceptionRepository misconceptionRepository;
     private final GeniffyMemoryService geniffyMemoryService;
     private final StudentPerformanceService performanceService;
@@ -36,6 +38,7 @@ public class StudentPracticeService {
             QuestionRepository questionRepository,
             MisconceptionCatalogRepository catalogRepository,
             AiClient aiClient,
+            AiQuestionVerifier questionVerifier,
             StudentMisconceptionRepository misconceptionRepository,
             GeniffyMemoryService geniffyMemoryService,
             StudentPerformanceService performanceService
@@ -43,6 +46,7 @@ public class StudentPracticeService {
         this.questionRepository = questionRepository;
         this.catalogRepository = catalogRepository;
         this.aiClient = aiClient;
+        this.questionVerifier = questionVerifier;
         this.misconceptionRepository = misconceptionRepository;
         this.geniffyMemoryService = geniffyMemoryService;
         this.performanceService = performanceService;
@@ -127,6 +131,33 @@ public class StudentPracticeService {
             );
             AiQuestionDraft draft = parseDraft(rawResponse, weakness);
 
+            String verifiedAnswer = draft.correctAnswer();
+            String verifiedExplanation = draft.explanation();
+            if (questionVerifier != null) {
+                AiQuestionVerifier.VerifiedQuestion verified = questionVerifier.verify(
+                        draft.prompt(),
+                        draft.options(),
+                        draft.correctAnswer(),
+                        draft.explanation(),
+                        weakness.label(),
+                        weakness.key()
+                );
+                if (verified != null) {
+                    if (verified.correctAnswer() != null
+                            && !verified.correctAnswer().isBlank()) {
+                        verifiedAnswer = verified.correctAnswer();
+                    }
+                    if (verified.explanation() != null
+                            && !verified.explanation().isBlank()) {
+                        verifiedExplanation = verified.explanation();
+                    }
+                }
+            }
+            String optionA = draft.options().get(0);
+            String optionB = draft.options().get(1);
+            String optionC = draft.options().get(2);
+            String optionD = draft.options().get(3);
+
             var misconception = catalogRepository.findById(weakness.key())
                     .orElse(null);
 
@@ -138,17 +169,17 @@ public class StudentPracticeService {
                     "MEDIUM",
                     draft.prompt(),
                     "MCQ",
-                    draft.correctAnswer(),
-                    draft.explanation(),
+                    verifiedAnswer,
+                    verifiedExplanation,
                     weakness.key(),
                     true,
                     QuestionVisibility.RESTRICTED,
                     student.getId(),
                     null,
-                    null,
-                    null,
-                    null,
-                    null,
+                    optionA,
+                    optionB,
+                    optionC,
+                    optionD,
                     null,
                     student.getId(),
                     true,

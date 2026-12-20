@@ -61,6 +61,10 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
           correct: question.correct,
           submittedAnswer: question.submittedAnswer,
           submittedAt: question.submittedAt,
+          correctAnswer: question.correctAnswer,
+          explanation: question.explanation,
+          aiFeedback: question.aiFeedback,
+          aiSolution: question.aiSolution,
           previouslySolved: true,
         }
       : null,
@@ -176,6 +180,25 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
               {chosenAnswerLabel(attempt.submittedAnswer, options)}
             </strong>
           </p>
+          {!attempt.correct && attempt.correctAnswer && (
+            <p className="form-hint">
+              Correct answer:{' '}
+              <strong>
+                {chosenAnswerLabel(attempt.correctAnswer, options)}
+              </strong>
+            </p>
+          )}
+          {attempt.aiFeedback && (
+            <p className="form-hint">
+              <strong>AI evaluation:</strong> {attempt.aiFeedback}
+            </p>
+          )}
+          {(attempt.aiSolution || attempt.explanation) && (
+            <p className="form-hint">
+              <strong>Solution:</strong>{' '}
+              {attempt.aiSolution || attempt.explanation}
+            </p>
+          )}
         </div>
       ) : (
         <form className="attempt-form student-attempt-form" onSubmit={handleSubmit}>

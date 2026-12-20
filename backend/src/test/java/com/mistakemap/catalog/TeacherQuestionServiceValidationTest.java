@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.mistakemap.ai.AiQuestionService;
+import com.mistakemap.ai.AiQuestionVerifier;
 import com.mistakemap.course.Course;
 import com.mistakemap.course.CourseRepository;
 import com.mistakemap.course.CourseService;
@@ -20,6 +21,7 @@ class TeacherQuestionServiceValidationTest {
     private MisconceptionCatalogRepository catalogRepository;
     private TopicWeaknessCatalog topicWeaknessCatalog;
     private AiQuestionService aiQuestionService;
+    private AiQuestionVerifier questionVerifier;
     private CourseService courseService;
     private TeacherQuestionService service;
 
@@ -30,6 +32,7 @@ class TeacherQuestionServiceValidationTest {
         topicWeaknessCatalog = mock(TopicWeaknessCatalog.class);
         CourseRepository courseRepository = mock(CourseRepository.class);
         aiQuestionService = mock(AiQuestionService.class);
+        questionVerifier = mock(AiQuestionVerifier.class);
         courseService = mock(CourseService.class);
         Course course = mock(Course.class);
         when(course.getId()).thenReturn(9L);
@@ -41,6 +44,7 @@ class TeacherQuestionServiceValidationTest {
                 courseRepository,
                 topicWeaknessCatalog,
                 aiQuestionService,
+                questionVerifier,
                 courseService
         );
     }

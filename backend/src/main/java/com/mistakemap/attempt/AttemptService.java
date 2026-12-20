@@ -28,6 +28,7 @@ public class AttemptService {
     private final AppUserRepository userRepository;
     private final AnswerGrader answerGrader;
     private final MisconceptionAnalyzer misconceptionAnalyzer;
+    private final AiSolutionEvaluator solutionEvaluator;
     private final GeniffyMemoryService geniffyMemoryService;
     private final MasteryService masteryService;
 
@@ -40,6 +41,7 @@ public class AttemptService {
             AppUserRepository userRepository,
             AnswerGrader answerGrader,
             MisconceptionAnalyzer misconceptionAnalyzer,
+            AiSolutionEvaluator solutionEvaluator,
             GeniffyMemoryService geniffyMemoryService,
             MasteryService masteryService
     ) {
@@ -51,6 +53,7 @@ public class AttemptService {
         this.userRepository = userRepository;
         this.answerGrader = answerGrader;
         this.misconceptionAnalyzer = misconceptionAnalyzer;
+        this.solutionEvaluator = solutionEvaluator;
         this.geniffyMemoryService = geniffyMemoryService;
         this.masteryService = masteryService;
     }
@@ -110,6 +113,36 @@ public class AttemptService {
                 idempotencyKey
         );
         attemptRepository.saveAndFlush(attempt);
+
+        if (!correct) {
+            AiSolutionEvaluator.Evaluation evaluation = solutionEvaluator.evaluate(
+                    question,
+                    submittedAnswer,
+                    reasoning
+            );
+            if (evaluation != null) {
+                if (!evaluation.storedAnswerValid()
+                        && evaluation.verifiedCorrectAnswer() != null
+                        && !evaluation.verifiedCorrectAnswer().isBlank()
+                        && !evaluation.verifiedCorrectAnswer()
+                                .equalsIgnoreCase(question.getCorrectAnswer())) {
+                    question.updateCorrectAnswer(
+                            evaluation.verifiedCorrectAnswer(),
+                            evaluation.verifiedExplanation()
+                    );
+                    questionRepository.save(question);
+                    if (answerGrader.isCorrect(
+                            evaluation.verifiedCorrectAnswer(),
+                            submittedAnswer
+                    )) {
+                        attempt.markCorrect();
+                        correct = true;
+                    }
+                }
+                attempt.recordAiFeedback(evaluation.feedback(), evaluation.solution());
+                attemptRepository.save(attempt);
+            }
+        }
 
         if (correct) {
             masteryService.recordQualifyingAttempt(attempt);
@@ -323,7 +356,11 @@ public class AttemptService {
                 attempt.isCorrect(),
                 attempt.getSubmittedAt(),
                 attempt.getIdempotencyKey(),
-                analysis
+                analysis,
+                attempt.getQuestion().getCorrectAnswer(),
+                attempt.getQuestion().getExplanation(),
+                attempt.getAiFeedback(),
+                attempt.getAiSolution()
         );
     }
 
