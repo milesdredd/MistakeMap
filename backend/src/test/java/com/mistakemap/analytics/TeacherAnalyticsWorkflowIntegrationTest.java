@@ -122,6 +122,51 @@ class TeacherAnalyticsWorkflowIntegrationTest {
     }
 
     @Test
+    void analyticsAreIsolatedToTheRequestingTeachersOwnedCourses() throws Exception {
+        seedAnalyticsData();
+        jdbcTemplate.update("""
+                INSERT INTO app_user (username, display_name, role, created_at)
+                VALUES ('other_teacher', 'Other Teacher', 'TEACHER', CURRENT_TIMESTAMP)
+                """);
+        long otherCourseId = insertCourse(
+                "other_teacher",
+                "Other Teacher Course",
+                "JEE_ADVANCED"
+        );
+        long otherStudentId = insertStudent("other_student", "Other Student");
+        jdbcTemplate.update(
+                "UPDATE app_user SET course_id = ? WHERE id = ?",
+                otherCourseId,
+                otherStudentId
+        );
+        insertConfirmedMisconception(
+                otherStudentId,
+                questionId("geometry-isosceles-angles"),
+                ANGLE_SUM_ERROR,
+                ANGLE_SUM_ERROR,
+                "other-teacher-confirmed"
+        );
+
+        MockHttpSession otherTeacher = login("other_teacher");
+        mockMvc.perform(get("/api/v1/teacher/analytics/misconceptions")
+                        .session(otherTeacher))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.totalAffectedStudents").value(1))
+                .andExpect(jsonPath("$.summary.totalConfirmedRecords").value(1))
+                .andExpect(jsonPath("$.misconceptions.length()").value(1))
+                .andExpect(jsonPath("$.misconceptions[0].misconceptionKey")
+                        .value(ANGLE_SUM_ERROR));
+
+        MockHttpSession demoTeacher = login("demo_teacher");
+        mockMvc.perform(get("/api/v1/teacher/analytics/misconceptions")
+                        .session(demoTeacher))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.totalAffectedStudents").value(3))
+                .andExpect(jsonPath("$.summary.totalConfirmedRecords").value(6))
+                .andExpect(jsonPath("$.misconceptions.length()").value(3));
+    }
+
+    @Test
     void aggregatesConfirmedMisconceptionsByDistinctStudentsAndExcludesProposed()
             throws Exception {
         seedAnalyticsData();
@@ -227,6 +272,7 @@ class TeacherAnalyticsWorkflowIntegrationTest {
         long studentOneId = insertStudent("analytics_student_1", "Analytics Student One");
         long studentTwoId = insertStudent("analytics_student_2", "Analytics Student Two");
         long studentThreeId = insertStudent("analytics_student_3", "Analytics Student Three");
+        assignToOwnedCourse(studentOneId, studentTwoId, studentThreeId);
 
         long fractionsQuestionId = questionId("fractions-denominator-addition");
         long targetedFractionsQuestionId =
@@ -297,6 +343,30 @@ class TeacherAnalyticsWorkflowIntegrationTest {
                 VALUES (?, ?, 'STUDENT', CURRENT_TIMESTAMP)
                 RETURNING id
                 """, Long.class, username, displayName);
+    }
+
+    private long insertCourse(String teacherUsername, String name, String exam) {
+        Long teacherId = jdbcTemplate.queryForObject(
+                "SELECT id FROM app_user WHERE username = ?",
+                Long.class,
+                teacherUsername
+        );
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO course (name, exam, created_by, created_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                RETURNING id
+                """, Long.class, name, exam, teacherId);
+    }
+
+    private void assignToOwnedCourse(long... studentIds) {
+        long courseId = insertCourse("demo_teacher", "Analytics Course", "JEE_ADVANCED");
+        for (long studentId : studentIds) {
+            jdbcTemplate.update(
+                    "UPDATE app_user SET course_id = ? WHERE id = ?",
+                    courseId,
+                    studentId
+            );
+        }
     }
 
     private long questionId(String externalKey) {

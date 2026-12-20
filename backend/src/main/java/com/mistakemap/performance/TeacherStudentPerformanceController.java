@@ -1,5 +1,6 @@
 package com.mistakemap.performance;
 
+import com.mistakemap.auth.AppUser;
 import com.mistakemap.auth.DemoSessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -29,8 +30,8 @@ public class TeacherStudentPerformanceController {
             @RequestParam(required = false) Long courseId,
             HttpServletRequest request
     ) {
-        sessionService.currentTeacher(request);
-        return performanceService.describeAllStudents(courseId);
+        AppUser teacher = sessionService.currentTeacher(request);
+        return performanceService.describeAllStudents(teacher, courseId);
     }
 
     @GetMapping("/{studentId}/performance")
@@ -38,7 +39,7 @@ public class TeacherStudentPerformanceController {
             @PathVariable Long studentId,
             HttpServletRequest request
     ) {
-        sessionService.currentTeacher(request);
-        return performanceService.describeStudentById(studentId);
+        AppUser teacher = sessionService.currentTeacher(request);
+        return performanceService.describeStudentForTeacher(teacher, studentId);
     }
 }

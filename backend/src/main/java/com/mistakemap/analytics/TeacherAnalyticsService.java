@@ -1,5 +1,6 @@
 package com.mistakemap.analytics;
 
+import com.mistakemap.auth.AppUser;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ public class TeacherAnalyticsService {
 
     @Transactional(readOnly = true)
     public TeacherAnalyticsResponse getMisconceptionAnalytics(
+            AppUser teacher,
             String topic,
             String exam
     ) {
@@ -28,7 +30,11 @@ public class TeacherAnalyticsService {
         String examParameter = examFilter == null ? "" : examFilter;
 
         List<MisconceptionStat> misconceptions = analyticsRepository
-                .aggregateConfirmedMisconceptions(topicParameter, examParameter)
+                .aggregateConfirmedMisconceptions(
+                        teacher.getId(),
+                        topicParameter,
+                        examParameter
+                )
                 .stream()
                 .map(projection -> new MisconceptionStat(
                         projection.getMisconceptionKey(),
@@ -43,6 +49,7 @@ public class TeacherAnalyticsService {
         long totalAffectedStudents = misconceptions.isEmpty()
                 ? 0
                 : analyticsRepository.countDistinctAffectedStudents(
+                        teacher.getId(),
                         topicParameter,
                         examParameter
                 );

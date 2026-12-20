@@ -389,6 +389,45 @@ class SharedSyllabusContextIntegrationTest {
                 });
     }
 
+    @Test
+    void sharedObjectivesExcludeRestrictedTeacherAndAiQuestions() {
+        Long teacherId = jdbcTemplate.queryForObject(
+                "SELECT id FROM app_user WHERE username = 'demo_teacher'",
+                Long.class
+        );
+        Long courseId = jdbcTemplate.queryForObject("""
+                INSERT INTO course (name, exam, created_by, created_at)
+                VALUES ('Private Course', 'SECRET_EXAM', ?, CURRENT_TIMESTAMP)
+                RETURNING id
+                """, Long.class, teacherId);
+        jdbcTemplate.update("""
+                INSERT INTO question (
+                    external_key, exam, topic, subtopic, difficulty, prompt,
+                    answer_type, correct_answer, explanation,
+                    primary_misconception_key, active, visibility, created_by,
+                    course_id, generated_by_ai
+                ) VALUES
+                    ('teacher-hidden-objective', 'SECRET_EXAM', 'Secret Topic',
+                     'Secret Subtopic', 'EASY', 'Hidden teacher prompt', 'EXACT',
+                     'hidden', 'Hidden explanation', 'general.unclassified_error',
+                     TRUE, 'RESTRICTED', ?, ?, FALSE),
+                    ('ai-hidden-objective', 'SECRET_EXAM', 'Secret Topic',
+                     'Secret Subtopic', 'EASY', 'Hidden AI prompt', 'EXACT',
+                     'hidden', 'Hidden explanation', 'general.unclassified_error',
+                     TRUE, 'RESTRICTED', ?, ?, TRUE)
+                """, teacherId, courseId, teacherId, courseId);
+
+        List<SharedSyllabusObjective> objectives = objectiveCatalog.loadObjectives();
+
+        assertThat(objectives).hasSize(7);
+        assertThat(objectives)
+                .extracting(SharedSyllabusObjective::exam)
+                .doesNotContain("SECRET_EXAM");
+        assertThat(objectives)
+                .extracting(SharedSyllabusObjective::topic)
+                .doesNotContain("Secret Topic");
+    }
+
     private List<Long> ordinaryQuestionIds(int limit) {
         return jdbcTemplate.queryForList(
                 "SELECT id FROM question WHERE active = true ORDER BY id ASC LIMIT ?",

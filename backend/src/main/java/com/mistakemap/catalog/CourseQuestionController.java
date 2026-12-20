@@ -65,7 +65,7 @@ public class CourseQuestionController {
     @PostMapping("/api/v1/teacher/courses/{courseId}/questions")
     public ResponseEntity<TeacherQuestionResponse> createCourseQuestion(
             @PathVariable Long courseId,
-            @RequestBody CreateQuestionRequest createRequest,
+            @Valid @RequestBody CreateQuestionRequest createRequest,
             HttpServletRequest request
     ) {
         AppUser teacher = sessionService.currentTeacher(request);

@@ -1,7 +1,7 @@
 package com.mistakemap.catalog;
 
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -19,9 +19,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.studentOnly = false
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
-              AND (q.courseId IS NULL OR q.courseId = :courseId)
               AND LOWER(q.exam) = LOWER(:exam)
               AND LOWER(q.topic) = LOWER(:topic)
             ORDER BY q.id ASC
@@ -38,9 +43,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.studentOnly = false
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
-              AND (q.courseId IS NULL OR q.courseId = :courseId)
               AND LOWER(q.exam) = LOWER(:exam)
             ORDER BY q.id ASC
             """)
@@ -55,9 +65,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.studentOnly = false
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
-              AND (q.courseId IS NULL OR q.courseId = :courseId)
               AND LOWER(q.topic) = LOWER(:topic)
             ORDER BY q.id ASC
             """)
@@ -72,9 +87,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.studentOnly = false
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
-              AND (q.courseId IS NULL OR q.courseId = :courseId)
             ORDER BY q.id ASC
             """)
     List<Question> findEligibleForStudent(
@@ -87,7 +107,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.studentOnly = false
+              AND q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
               AND q.courseId = :courseId
             ORDER BY q.id ASC
             """)
@@ -97,7 +117,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.studentOnly = false
+              AND q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
               AND q.courseId = :courseId
               AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
             ORDER BY q.id ASC
@@ -109,49 +129,102 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     long countByActiveTrue();
 
-    @Query("SELECT q FROM Question q WHERE q.active = true AND q.studentOnly = false ORDER BY q.id ASC")
-    List<Question> findActiveForAdaptive();
-
     @Query("""
             SELECT q
             FROM Question q
-            WHERE q.active = true AND q.studentOnly = false AND LOWER(q.exam) = LOWER(:exam)
+            WHERE q.active = true
+              AND q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+              AND q.createdBy IS NULL
+              AND q.courseId IS NULL
+              AND q.targetStudentId IS NULL
+              AND q.parentQuestionId IS NULL
+              AND q.generatedByAi = false
             ORDER BY q.id ASC
             """)
-    List<Question> findActiveForAdaptiveByExam(@Param("exam") String exam);
-
-    @Query("""
-            SELECT q
-            FROM Question q
-            WHERE q.active = true AND q.studentOnly = false AND LOWER(q.topic) = LOWER(:topic)
-            ORDER BY q.id ASC
-            """)
-    List<Question> findActiveForAdaptiveByTopic(@Param("topic") String topic);
+    List<Question> findPublicCatalogForAdaptive();
 
     @Query("""
             SELECT q
             FROM Question q
             WHERE q.active = true
-              AND q.studentOnly = false
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findVisibleForAdaptive(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId
+    );
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+              AND LOWER(q.exam) = LOWER(:exam)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findVisibleForAdaptiveByExam(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
+            @Param("exam") String exam
+    );
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
+              AND LOWER(q.topic) = LOWER(:topic)
+            ORDER BY q.id ASC
+            """)
+    List<Question> findVisibleForAdaptiveByTopic(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
+            @Param("topic") String topic
+    );
+
+    @Query("""
+            SELECT q
+            FROM Question q
+            WHERE q.active = true
+              AND (
+                  (q.visibility = com.mistakemap.catalog.QuestionVisibility.PUBLIC_CATALOG
+                   AND q.courseId IS NULL
+                   AND q.targetStudentId IS NULL)
+                  OR (q.visibility = com.mistakemap.catalog.QuestionVisibility.RESTRICTED
+                      AND q.courseId = :courseId)
+              )
+              AND (q.targetStudentId IS NULL OR q.targetStudentId = :studentId)
               AND LOWER(q.exam) = LOWER(:exam)
               AND LOWER(q.topic) = LOWER(:topic)
             ORDER BY q.id ASC
             """)
-    List<Question> findActiveForAdaptiveByExamAndTopic(
+    List<Question> findVisibleForAdaptiveByExamAndTopic(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
             @Param("exam") String exam,
             @Param("topic") String topic
-    );
-
-    List<Question> findByActiveTrueOrderByIdAsc(Pageable pageable);
-
-    List<Question> findByActiveTrueAndExamIgnoreCaseOrderByIdAsc(String exam, Pageable pageable);
-
-    List<Question> findByActiveTrueAndTopicIgnoreCaseOrderByIdAsc(String topic, Pageable pageable);
-
-    List<Question> findByActiveTrueAndExamIgnoreCaseAndTopicIgnoreCaseOrderByIdAsc(
-            String exam,
-            String topic,
-            Pageable pageable
     );
 
     @Query("""

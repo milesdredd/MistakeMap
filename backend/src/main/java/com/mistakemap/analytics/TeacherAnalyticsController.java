@@ -1,5 +1,6 @@
 package com.mistakemap.analytics;
 
+import com.mistakemap.auth.AppUser;
 import com.mistakemap.auth.DemoSessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,7 +29,7 @@ public class TeacherAnalyticsController {
             @RequestParam(required = false) String exam,
             HttpServletRequest httpRequest
     ) {
-        sessionService.currentTeacher(httpRequest);
-        return analyticsService.getMisconceptionAnalytics(topic, exam);
+        AppUser teacher = sessionService.currentTeacher(httpRequest);
+        return analyticsService.getMisconceptionAnalytics(teacher, topic, exam);
     }
 }
