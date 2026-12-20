@@ -148,7 +148,7 @@ public class AttemptService {
             masteryService.recordQualifyingAttempt(attempt);
         } else {
             misconceptionAnalyzer.analyze(question, submittedAnswer, reasoning, false)
-                    .ifPresent(proposedKey -> confirmMisconception(
+                    .ifPresent(proposedKey -> proposeMisconception(
                             attempt,
                             proposedKey,
                             now
@@ -236,10 +236,10 @@ public class AttemptService {
     }
 
     /**
-     * Records the misconception detected for an incorrect answer and confirms it immediately,
-     * so the student's weaknesses and mastery progress are updated without a manual step.
+     * Records the misconception proposed for an incorrect answer. The student must accept it
+     * via confirm-analysis before it affects weaknesses, mastery, or Geniffy memory.
      */
-    private void confirmMisconception(Attempt attempt, String misconceptionKey, Instant confirmedAt) {
+    private void proposeMisconception(Attempt attempt, String misconceptionKey, Instant proposedAt) {
         if (!catalogRepository.existsById(misconceptionKey)) {
             throw new IllegalStateException(
                     "Misconception analyzer returned an unknown key: " + misconceptionKey
@@ -248,19 +248,9 @@ public class AttemptService {
         StudentMisconception misconception = new StudentMisconception(
                 attempt,
                 misconceptionKey,
-                confirmedAt
+                proposedAt
         );
-        misconception.confirm(misconceptionKey, confirmedAt);
         misconceptionRepository.saveAndFlush(misconception);
-        masteryEventRepository.save(new MasteryEvent(
-                attempt.getStudent(),
-                attempt,
-                misconceptionKey,
-                MasteryEvent.CONFIRMED,
-                confirmedAt
-        ));
-        geniffyMemoryService.registerPendingWrite(misconception.getId());
-        scheduleConfirmedMemoryWrite(misconception.getId());
     }
 
     private AttemptResponse correctConfirmedMisconception(
@@ -340,11 +330,19 @@ public class AttemptService {
         return key;
     }
 
-    private AttemptResponse toResponse(Attempt attempt) {
-        MisconceptionAnalysisResponse analysis = misconceptionRepository
+    @Transactional(readOnly = true)
+    public MisconceptionAnalysisResponse describeAnalysis(Attempt attempt) {
+        if (attempt == null || attempt.getId() == null) {
+            return null;
+        }
+        return misconceptionRepository
                 .findByAttemptId(attempt.getId())
                 .map(this::toAnalysisResponse)
                 .orElse(null);
+    }
+
+    private AttemptResponse toResponse(Attempt attempt) {
+        MisconceptionAnalysisResponse analysis = describeAnalysis(attempt);
 
         return new AttemptResponse(
                 attempt.getId(),

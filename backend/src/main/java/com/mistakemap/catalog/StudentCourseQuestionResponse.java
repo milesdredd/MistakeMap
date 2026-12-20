@@ -1,6 +1,7 @@
 package com.mistakemap.catalog;
 
 import com.mistakemap.attempt.Attempt;
+import com.mistakemap.attempt.MisconceptionAnalysisResponse;
 import java.time.Instant;
 import java.util.List;
 
@@ -23,10 +24,15 @@ public record StudentCourseQuestionResponse(
         String correctAnswer,
         String explanation,
         String aiFeedback,
-        String aiSolution
+        String aiSolution,
+        MisconceptionAnalysisResponse analysis
 ) {
 
-    public static StudentCourseQuestionResponse from(Question question, Attempt attempt) {
+    public static StudentCourseQuestionResponse from(
+            Question question,
+            Attempt attempt,
+            MisconceptionAnalysisResponse analysis
+    ) {
         return new StudentCourseQuestionResponse(
                 question.getId(),
                 question.getPrompt(),
@@ -46,7 +52,8 @@ public record StudentCourseQuestionResponse(
                 attempt == null ? null : question.getCorrectAnswer(),
                 attempt == null ? null : question.getExplanation(),
                 attempt == null ? null : attempt.getAiFeedback(),
-                attempt == null ? null : attempt.getAiSolution()
+                attempt == null ? null : attempt.getAiSolution(),
+                attempt == null ? null : analysis
         );
     }
 }

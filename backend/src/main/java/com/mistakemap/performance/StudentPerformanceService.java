@@ -165,6 +165,7 @@ public class StudentPerformanceService {
             misconceptions.add(new MisconceptionPerformance(
                     key,
                     catalog == null ? key : catalog.getLabel(),
+                    catalog == null ? null : catalog.getDescription(),
                     entry.getValue(),
                     snapshot.status(),
                     snapshot.qualifyingAttemptCount(),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Markdown from './Markdown'
-import { getMyCourseQuestions, submitAttempt } from './api/client'
+import { confirmAnalysis, getMyCourseQuestions, submitAttempt } from './api/client'
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D']
 const CONFIDENCE_LEVELS = [1, 2, 3, 4, 5]
@@ -55,9 +55,12 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
   const [textAnswer, setTextAnswer] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [confirmError, setConfirmError] = useState('')
   const [attempt, setAttempt] = useState(() =>
     question.attempted
       ? {
+          id: question.attemptId,
           correct: question.correct,
           submittedAnswer: question.submittedAnswer,
           submittedAt: question.submittedAt,
@@ -65,6 +68,7 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
           explanation: question.explanation,
           aiFeedback: question.aiFeedback,
           aiSolution: question.aiSolution,
+          analysis: question.analysis || null,
           previouslySolved: true,
         }
       : null,
@@ -128,6 +132,37 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
       idempotencyKeyRef.current = createAttemptKey()
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleAcceptMisconception() {
+    if (confirming || !attempt || !attempt.analysis) {
+      return
+    }
+    const proposedKey = attempt.analysis.proposed?.key
+    const attemptId = attempt.id ?? question.attemptId
+    if (!proposedKey || attemptId == null) {
+      setConfirmError('No proposed misconception is available to accept.')
+      return
+    }
+    setConfirming(true)
+    setConfirmError('')
+    try {
+      const updated = await confirmAnalysis(attemptId, proposedKey)
+      setAttempt((previous) => ({ ...previous, ...updated }))
+    } catch (requestError) {
+      if (requestError?.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setConfirmError(
+        messageFor(
+          requestError,
+          'Could not save this misconception. Please try again.',
+        ),
+      )
+    } finally {
+      setConfirming(false)
     }
   }
 
@@ -198,6 +233,78 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
               <strong>Solution:</strong>{' '}
               {attempt.aiSolution || attempt.explanation}
             </p>
+          )}
+          {attempt.analysis && (
+            <div className="analysis-box">
+              <div className="analysis-heading">
+                <span
+                  className={`status-badge ${
+                    attempt.analysis.status === 'CONFIRMED'
+                      ? 'badge-confirmed'
+                      : 'badge-proposed'
+                  }`}
+                >
+                  {attempt.analysis.status === 'CONFIRMED'
+                    ? 'Misconception accepted'
+                    : 'Gemini-proposed misconception'}
+                </span>
+              </div>
+              <p className="analysis-label">
+                {attempt.analysis.proposed?.label || 'Weakness topic'}
+              </p>
+              {attempt.analysis.proposed?.description && (
+                <p className="analysis-description">
+                  {attempt.analysis.proposed.description}
+                </p>
+              )}
+              {attempt.analysis.proposed?.key && (
+                <span className="teacher-key">
+                  {attempt.analysis.proposed.key}
+                </span>
+              )}
+              {attempt.analysis.status === 'PROPOSED' ? (
+                <div className="analysis-action">
+                  <p className="form-hint">
+                    Accept this misconception to add it to your weakness profile
+                    and save it to your learning memory.
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-primary button-small"
+                    onClick={handleAcceptMisconception}
+                    disabled={confirming}
+                  >
+                    {confirming
+                      ? 'Saving misconception…'
+                      : 'Accept misconception'}
+                  </button>
+                  {confirmError && (
+                    <p className="form-error" role="alert">
+                      {confirmError}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="confirmed-summary">
+                  <p>
+                    <strong>Accepted.</strong> This misconception is now part of
+                    your performance profile and has been queued for memory sync.
+                  </p>
+                  {attempt.analysis.confirmed?.label &&
+                    attempt.analysis.confirmed.label !==
+                      attempt.analysis.proposed?.label && (
+                      <p className="analysis-description">
+                        Confirmed as: {attempt.analysis.confirmed.label}
+                      </p>
+                    )}
+                  {attempt.analysis.confirmedAt && (
+                    <p className="form-hint">
+                      Accepted {formatDateTime(attempt.analysis.confirmedAt)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
       ) : (

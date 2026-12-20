@@ -142,7 +142,7 @@ class StudentAttemptWorkflowIntegrationTest {
     }
 
     @Test
-    void wrongAttemptAutoConfirmsMisconceptionAndCanBeCorrected() throws Exception {
+    void wrongAttemptProposesMisconceptionAndStudentCanAcceptAndCorrectIt() throws Exception {
         MockHttpSession session = login("demo_student_1");
 
         MvcResult submission = mockMvc.perform(post("/api/v1/attempts")
@@ -152,16 +152,21 @@ class StudentAttemptWorkflowIntegrationTest {
                         .content(submitPayload(fractionsQuestionId(), "2/5")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.correct").value(false))
-                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.analysis.status").value("PROPOSED"))
                 .andExpect(jsonPath("$.analysis.proposed.key")
                         .value("arithmetic.denominator_addition"))
-                .andExpect(jsonPath("$.analysis.confirmed.key")
-                        .value("arithmetic.denominator_addition"))
+                .andExpect(jsonPath("$.analysis.confirmed").value(nullValue()))
                 .andExpect(jsonPath("$.analysis.corrected").value(false))
-                .andExpect(jsonPath("$.analysis.confirmedAt").isNotEmpty())
+                .andExpect(jsonPath("$.analysis.confirmedAt").value(nullValue()))
                 .andReturn();
 
         long attemptId = jsonLong(submission.getResponse().getContentAsString(), "$.id");
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM mastery_event WHERE attempt_id = ?",
+                Long.class,
+                attemptId
+        )).isZero();
 
         mockMvc.perform(post("/api/v1/attempts/{id}/confirm-analysis", attemptId)
                         .session(session)

@@ -74,6 +74,16 @@ class GeniffyMemoryWorkflowIntegrationTest {
         verifyNoInteractions(geniffyClient);
         long attemptId = submitWrongAttempt(session, "b3-confirm-once");
         long misconceptionId = misconceptionId(attemptId);
+        verify(geniffyClient, times(0)).addMemory(anyString(), any());
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM geniffy_memory_sync WHERE misconception_id = ?",
+                Long.class,
+                misconceptionId
+        )).isZero();
+
+        confirm(session, attemptId, "arithmetic.denominator_addition")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"));
 
         ArgumentCaptor<String> spaceCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<GeniffyDtos.AddMemoryRequest> requestCaptor =
@@ -120,10 +130,21 @@ class GeniffyMemoryWorkflowIntegrationTest {
     }
 
     @Test
-    void incorrectAnswersAutoConfirmAndCorrectAttemptsDoNotWriteMemory() throws Exception {
+    void proposedMisconceptionWritesMemoryOnlyAfterStudentAccepts() throws Exception {
         MockHttpSession session = login("demo_student_1");
 
-        submitWrongAttempt(session, "b3-unconfirmed");
+        long attemptId = submitWrongAttempt(session, "b3-unconfirmed");
+        verify(geniffyClient, times(0)).addMemory(anyString(), any());
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM geniffy_memory_sync sync
+                JOIN student_misconception sm ON sm.id = sync.misconception_id
+                JOIN attempt a ON a.id = sm.attempt_id
+                WHERE a.idempotency_key = 'b3-unconfirmed'
+                """, Long.class)).isZero();
+
+        confirm(session, attemptId, "arithmetic.denominator_addition")
+                .andExpect(status().isOk());
         verify(geniffyClient, times(1)).addMemory(anyString(), any());
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -177,6 +198,10 @@ class GeniffyMemoryWorkflowIntegrationTest {
                 .addMemory(anyString(), any());
 
         long attemptId = submitWrongAttempt(session, "b3-outage");
+        verify(geniffyClient, times(0)).addMemory(anyString(), any());
+
+        confirm(session, attemptId, "arithmetic.denominator_addition")
+                .andExpect(status().isOk());
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT confirmation_state FROM student_misconception WHERE attempt_id = ?",
@@ -214,6 +239,14 @@ class GeniffyMemoryWorkflowIntegrationTest {
 
         long attemptId = submitWrongAttempt(session, "b6-retry-success");
         long misconceptionId = misconceptionId(attemptId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM geniffy_memory_sync WHERE misconception_id = ?",
+                Long.class,
+                misconceptionId
+        )).isZero();
+
+        confirm(session, attemptId, "arithmetic.denominator_addition")
+                .andExpect(status().isOk());
         assertThat(syncStatus(misconceptionId)).isEqualTo("PENDING");
         assertThat(syncAttemptCount(misconceptionId)).isEqualTo(1);
 
@@ -249,9 +282,8 @@ class GeniffyMemoryWorkflowIntegrationTest {
 
         long attemptId = submitWrongAttempt(session, "b6-retry-exhausted");
         long misconceptionId = misconceptionId(attemptId);
-        assertThat(syncAttemptCount(misconceptionId)).isEqualTo(1);
 
-        for (int attempt = 2; attempt <= GeniffyMemoryService.MAX_SYNC_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= GeniffyMemoryService.MAX_SYNC_ATTEMPTS; attempt++) {
             confirm(session, attemptId, "arithmetic.denominator_addition")
                     .andExpect(status().isOk());
             assertThat(syncAttemptCount(misconceptionId)).isEqualTo(attempt);

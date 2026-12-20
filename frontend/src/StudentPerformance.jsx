@@ -69,8 +69,8 @@ function PerformanceBody({ data }) {
       <h3 className="perf-section-title">Weakness topics</h3>
       {misconceptions.length === 0 ? (
         <p className="form-hint">
-          No weakness topics yet. Each incorrect answer is analysed by AI to
-          identify the topic you are unable to solve.
+          No weakness topics yet. Incorrect answers receive an AI-proposed
+          misconception; accept it during practice to add it to your dashboard.
         </p>
       ) : (
         <ul className="perf-list">
@@ -89,8 +89,11 @@ function PerformanceBody({ data }) {
                 </span>
               </div>
               <span className="teacher-key">{item.misconceptionKey}</span>
+              {item.description && (
+                <p className="analysis-description">{item.description}</p>
+              )}
               <p className="form-hint">
-                Confirmed {item.confirmedCount} time
+                Accepted {item.confirmedCount} time
                 {item.confirmedCount === 1 ? '' : 's'} ·{' '}
                 {item.qualifyingAttemptCount} qualifying correct attempt
                 {item.qualifyingAttemptCount === 1 ? '' : 's'}

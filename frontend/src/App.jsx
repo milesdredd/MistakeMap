@@ -597,7 +597,7 @@ function AttemptResult({
         <p>
           {attempt.correct
             ? 'Nice work. This question will be excluded from your next adaptive list.'
-            : 'Not quite — that is useful information. The misconception for this topic has been marked in your weaknesses below.'}
+            : 'Not quite — that is useful information. Review the proposed misconception below and accept it to add it to your weaknesses.'}
         </p>
       </div>
 

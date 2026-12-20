@@ -81,6 +81,20 @@ class GeniffyMemorySyncRetryIntegrationTest {
                 Long.class,
                 attemptId
         );
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM geniffy_memory_sync WHERE misconception_id = ?",
+                Long.class,
+                misconceptionId
+        )).isZero();
+
+        mockMvc.perform(post("/api/v1/attempts/{id}/confirm-analysis", attemptId)
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"confirmedMisconceptionKey":"arithmetic.denominator_addition"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"));
 
         assertThat(syncStatus(misconceptionId)).isEqualTo("PENDING");
         assertThat(syncAttemptCount(misconceptionId)).isEqualTo(1);

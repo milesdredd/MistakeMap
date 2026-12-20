@@ -2,6 +2,8 @@ package com.mistakemap.catalog;
 
 import com.mistakemap.attempt.Attempt;
 import com.mistakemap.attempt.AttemptRepository;
+import com.mistakemap.attempt.AttemptService;
+import com.mistakemap.attempt.MisconceptionAnalysisResponse;
 import com.mistakemap.auth.AppUser;
 import com.mistakemap.auth.DemoSessionService;
 import com.mistakemap.course.CourseRepository;
@@ -25,6 +27,7 @@ public class CourseQuestionController {
     private final QuestionRepository questionRepository;
     private final CourseRepository courseRepository;
     private final AttemptRepository attemptRepository;
+    private final AttemptService attemptService;
     private final TeacherQuestionService teacherQuestionService;
 
     public CourseQuestionController(
@@ -32,12 +35,14 @@ public class CourseQuestionController {
             QuestionRepository questionRepository,
             CourseRepository courseRepository,
             AttemptRepository attemptRepository,
+            AttemptService attemptService,
             TeacherQuestionService teacherQuestionService
     ) {
         this.sessionService = sessionService;
         this.questionRepository = questionRepository;
         this.courseRepository = courseRepository;
         this.attemptRepository = attemptRepository;
+        this.attemptService = attemptService;
         this.teacherQuestionService = teacherQuestionService;
     }
 
@@ -65,10 +70,13 @@ public class CourseQuestionController {
                         student.getId()
                 )
                 .stream()
-                .map(question -> StudentCourseQuestionResponse.from(
-                        question,
-                        latestAttemptByQuestionId.get(question.getId())
-                ))
+                .map(question -> {
+                    Attempt attempt = latestAttemptByQuestionId.get(question.getId());
+                    MisconceptionAnalysisResponse analysis = attempt == null
+                            ? null
+                            : attemptService.describeAnalysis(attempt);
+                    return StudentCourseQuestionResponse.from(question, attempt, analysis);
+                })
                 .toList();
     }
 

@@ -75,9 +75,11 @@ function StudentDetail({ performance }) {
         .
       </p>
 
-      <h3 className="perf-section-title">Confirmed misconceptions</h3>
+      <h3 className="perf-section-title">Student misconceptions</h3>
       {misconceptions.length === 0 ? (
-        <p className="form-hint">No confirmed misconceptions yet.</p>
+        <p className="form-hint">
+          No student-accepted misconceptions yet.
+        </p>
       ) : (
         <ul className="perf-list">
           {misconceptions.map((item) => (
@@ -95,8 +97,11 @@ function StudentDetail({ performance }) {
                 </span>
               </div>
               <span className="teacher-key">{item.misconceptionKey}</span>
+              {item.description && (
+                <p className="analysis-description">{item.description}</p>
+              )}
               <p className="form-hint">
-                Confirmed {item.confirmedCount} time
+                Accepted {item.confirmedCount} time
                 {item.confirmedCount === 1 ? '' : 's'} ·{' '}
                 {item.qualifyingAttemptCount} qualifying correct attempt
                 {item.qualifyingAttemptCount === 1 ? '' : 's'}
@@ -226,6 +231,16 @@ function TeacherStudents({ onUnauthorized }) {
     loadDetail(selectedId)
   }, [selectedId, loadDetail])
 
+  async function handleRefresh() {
+    if (detailStatus === 'loading' || listStatus === 'loading') {
+      return
+    }
+    await loadStudents()
+    if (selectedId != null) {
+      await loadDetail(selectedId)
+    }
+  }
+
   const selectedStudent = students.find(
     (item) => item.studentId === selectedId,
   )
@@ -319,10 +334,14 @@ function TeacherStudents({ onUnauthorized }) {
             <button
               type="button"
               className="button button-small button-secondary"
-              onClick={() => loadDetail(selectedId)}
-              disabled={detailStatus === 'loading'}
+              onClick={handleRefresh}
+              disabled={
+                detailStatus === 'loading' || listStatus === 'loading'
+              }
             >
-              {detailStatus === 'loading' ? 'Refreshing…' : 'Refresh'}
+              {detailStatus === 'loading' || listStatus === 'loading'
+                ? 'Refreshing…'
+                : 'Refresh'}
             </button>
           </div>
 

@@ -117,13 +117,22 @@ public class StudentPracticeService {
             return new GenerateResult(weaknesses, List.of());
         }
 
-        var briefing = geniffyMemoryService.recall(student);
+        String briefingText = "";
+        try {
+            var briefing = geniffyMemoryService.recall(student);
+            briefingText = briefing == null || briefing.briefing() == null
+                    ? ""
+                    : briefing.briefing();
+        } catch (RuntimeException exception) {
+            // Local confirmed weaknesses are enough to generate practice; recall is optional.
+            briefingText = "";
+        }
 
         List<PracticeQuestion> questions = new ArrayList<>();
         int toGenerate = Math.min(count, unmastered.size());
         for (int i = 0; i < toGenerate; i++) {
             Weakness weakness = unmastered.get(i);
-            String cue = buildCue(weakness, briefing.briefing());
+            String cue = buildCue(weakness, briefingText);
             String rawResponse = aiClient.chat(
                     "You are an expert exam question writer. Create exactly one multiple-choice question " +
                             "targeting a specific student misconception. Return only valid JSON, no markdown.",

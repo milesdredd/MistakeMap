@@ -130,6 +130,22 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                 attemptResult.getResponse().getContentAsString(), "$.id"
         )).longValue();
 
+        String proposedQuestionsBody = mockMvc.perform(
+                        get("/api/v1/students/me/course/questions").session(studentOneSession))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        java.util.List<String> proposedStatuses = JsonPath.read(
+                proposedQuestionsBody,
+                "$[?(@.id == " + questionId + ")].analysis.status"
+        );
+        assertThat(proposedStatuses).containsExactly("PROPOSED");
+        mockMvc.perform(get("/api/v1/students/me/performance").session(studentOneSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confirmedMisconceptionCount").value(0))
+                .andExpect(jsonPath("$.misconceptions.length()").value(0));
+
         mockMvc.perform(post("/api/v1/attempts/{attemptId}/confirm-analysis", attemptId)
                         .session(studentOneSession)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -138,6 +154,18 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"));
+
+        String acceptedQuestionsBody = mockMvc.perform(
+                        get("/api/v1/students/me/course/questions").session(studentOneSession))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        java.util.List<String> acceptedStatuses = JsonPath.read(
+                acceptedQuestionsBody,
+                "$[?(@.id == " + questionId + ")].analysis.status"
+        );
+        assertThat(acceptedStatuses).containsExactly("CONFIRMED");
 
         mockMvc.perform(get("/api/v1/students/me/performance").session(studentOneSession))
                 .andExpect(status().isOk())
@@ -175,7 +203,15 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                         .session(teacherSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("demo_student_1"))
-                .andExpect(jsonPath("$.totalAttempts").value(1));
+                .andExpect(jsonPath("$.totalAttempts").value(1))
+                .andExpect(jsonPath("$.misconceptions[0].misconceptionKey")
+                        .value("ai.topic.arithmetic"))
+                .andExpect(jsonPath("$.misconceptions[0].description").isNotEmpty());
+        java.util.List<String> teacherListKeys = JsonPath.read(
+                studentsJson,
+                "$[?(@.username == 'demo_student_1')].misconceptions[0].misconceptionKey"
+        );
+        assertThat(teacherListKeys).containsExactly("ai.topic.arithmetic");
 
         mockMvc.perform(get("/api/v1/teacher/students/{studentId}/performance", studentOneId)
                         .session(studentTwoSession))
