@@ -17,6 +17,15 @@ public interface AttemptRepository extends JpaRepository<Attempt, Long> {
 
     long countByStudentIdAndCorrectTrue(Long studentId);
 
+    @EntityGraph(attributePaths = {"question"})
+    @Query("""
+            SELECT a
+            FROM Attempt a
+            WHERE a.student.id = :studentId
+            ORDER BY a.submittedAt DESC, a.id DESC
+            """)
+    List<Attempt> findAllByStudentIdLatestFirst(@Param("studentId") Long studentId);
+
     @Query("""
             SELECT AVG(a.confidence)
             FROM Attempt a

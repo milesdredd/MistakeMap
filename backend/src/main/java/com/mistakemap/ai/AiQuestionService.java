@@ -10,6 +10,7 @@ import com.mistakemap.catalog.MisconceptionCatalogRepository;
 import com.mistakemap.catalog.Question;
 import com.mistakemap.catalog.QuestionRepository;
 import com.mistakemap.catalog.QuestionVisibility;
+import com.mistakemap.catalog.TopicWeaknessCatalog;
 import com.mistakemap.catalog.TeacherQuestionResponse;
 import com.mistakemap.catalog.TeacherQuestionService;
 import com.mistakemap.course.Course;
@@ -55,6 +56,7 @@ public class AiQuestionService {
     private final QuestionRepository questionRepository;
     private final AppUserRepository userRepository;
     private final MisconceptionCatalogRepository catalogRepository;
+    private final TopicWeaknessCatalog topicWeaknessCatalog;
     private final StudentPerformanceService performanceService;
     private final AttemptRepository attemptRepository;
     private final CourseService courseService;
@@ -66,6 +68,7 @@ public class AiQuestionService {
             QuestionRepository questionRepository,
             AppUserRepository userRepository,
             MisconceptionCatalogRepository catalogRepository,
+            TopicWeaknessCatalog topicWeaknessCatalog,
             StudentPerformanceService performanceService,
             AttemptRepository attemptRepository,
             CourseService courseService,
@@ -75,6 +78,7 @@ public class AiQuestionService {
         this.questionRepository = questionRepository;
         this.userRepository = userRepository;
         this.catalogRepository = catalogRepository;
+        this.topicWeaknessCatalog = topicWeaknessCatalog;
         this.performanceService = performanceService;
         this.attemptRepository = attemptRepository;
         this.courseService = courseService;
@@ -197,11 +201,18 @@ public class AiQuestionService {
                 draft.misconceptionKey(),
                 context.baseMisconceptionKey()
         );
-        MisconceptionCatalog misconception = catalogRepository.findById(misconceptionKey)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.BAD_REQUEST,
-                        "Unknown misconception key: " + misconceptionKey
-                ));
+        MisconceptionCatalog misconception = misconceptionKey == null
+                ? topicWeaknessCatalog.ensureForTopic(
+                        baseQuestion.getTopic(),
+                        baseQuestion.getSubtopic(),
+                        baseQuestion.getExam()
+                )
+                : catalogRepository.findById(misconceptionKey)
+                        .orElseGet(() -> topicWeaknessCatalog.ensureForTopic(
+                                baseQuestion.getTopic(),
+                                baseQuestion.getSubtopic(),
+                                baseQuestion.getExam()
+                        ));
         List<String> options = draft.options();
         Question variant = new Question(
                 "ai-" + UUID.randomUUID(),
@@ -261,8 +272,11 @@ public class AiQuestionService {
             }
         }
         builder.append("Correct answer: ").append(correctAnswer).append("\n\n");
-        builder.append("Allowed misconception keys (choose the best one, or general.unclassified_error if none fit):\n");
+        builder.append("Allowed misconception keys (choose the best fitting one; if none fit, return an empty string):\n");
         for (MisconceptionCatalog catalog : catalogRepository.findAll()) {
+            if (TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(catalog.getKey())) {
+                continue;
+            }
             builder.append("- ").append(catalog.getKey())
                     .append(": ").append(catalog.getLabel()).append("\n");
         }
@@ -300,7 +314,7 @@ public class AiQuestionService {
             }
             String key = resolveMisconceptionKey(
                     text(node, "misconceptionKey"),
-                    TeacherQuestionService.DEFAULT_MISCONCEPTION_KEY
+                    null
             );
             return new QuestionEnrichment(explanation.strip(), key);
         } catch (ApiException exception) {
@@ -528,13 +542,18 @@ public class AiQuestionService {
     private String resolveMisconceptionKey(String candidate, String fallback) {
         if (candidate != null) {
             String trimmed = candidate.strip();
-            if (!trimmed.isEmpty() && catalogRepository.findById(trimmed).isPresent()) {
+            if (!trimmed.isEmpty()
+                    && !TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(trimmed)
+                    && catalogRepository.findById(trimmed).isPresent()) {
                 return trimmed;
             }
         }
-        return fallback == null || fallback.isBlank()
-                ? TeacherQuestionService.DEFAULT_MISCONCEPTION_KEY
-                : fallback;
+        if (fallback == null
+                || fallback.isBlank()
+                || TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(fallback)) {
+            return null;
+        }
+        return fallback;
     }
 
     private record VariantContext(

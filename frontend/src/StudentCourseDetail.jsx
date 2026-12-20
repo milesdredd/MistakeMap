@@ -35,6 +35,17 @@ function formatDateTime(value) {
   })
 }
 
+function chosenAnswerLabel(answer, options) {
+  if (answer == null) {
+    return ''
+  }
+  const index = options.findIndex((option) => option === answer)
+  if (index >= 0) {
+    return `${OPTION_LABELS[index]}) ${options[index]}`
+  }
+  return answer
+}
+
 function QuestionAttemptCard({ question, onUnauthorized }) {
   const options = Array.isArray(question.options) ? question.options : []
   const isMcq = options.length === 4
@@ -44,7 +55,16 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
   const [textAnswer, setTextAnswer] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(null)
+  const [attempt, setAttempt] = useState(() =>
+    question.attempted
+      ? {
+          correct: question.correct,
+          submittedAnswer: question.submittedAnswer,
+          submittedAt: question.submittedAt,
+          previouslySolved: true,
+        }
+      : null,
+  )
   const openedAtRef = useRef(Date.now())
   const idempotencyKeyRef = useRef(createAttemptKey())
 
@@ -128,6 +148,11 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
           </div>
         </div>
         {attempt && (
+          <span className="meta-tag">
+            Solved by you
+          </span>
+        )}
+        {attempt && (
           <span
             className={`status-badge ${
               attempt.correct ? 'badge-correct' : 'badge-wrong'
@@ -142,18 +167,14 @@ function QuestionAttemptCard({ question, onUnauthorized }) {
       {attempt ? (
         <div className="attempt-result-summary">
           <p className="form-hint">
-            Your answer: <strong>{attempt.submittedAnswer}</strong> · Confidence{' '}
-            {attempt.confidence}/5 · Time {attempt.timeTakenSeconds}s
+            <strong>Solved by you</strong> —{' '}
+            {attempt.correct ? 'Correct' : 'Incorrect'}
           </p>
           <p className="form-hint">
-            Your reason: {attempt.reasoning}
-          </p>
-          <p className="form-hint">
-            {attempt.correct
-              ? 'Your answer was recorded as correct.'
-              : attempt.analysis?.proposed
-                ? `Your answer was recorded as incorrect. Proposed misconception: ${attempt.analysis.proposed.label}.`
-                : 'Your answer was recorded as incorrect.'}
+            Chosen option:{' '}
+            <strong>
+              {chosenAnswerLabel(attempt.submittedAnswer, options)}
+            </strong>
           </p>
         </div>
       ) : (
@@ -374,7 +395,8 @@ function StudentCourseDetail({ course, onBack, onUnauthorized }) {
         <p className="card-note">
           Answer each question by choosing your confidence, writing your reason,
           then selecting one option. Correct answers stay hidden; your attempt is
-          graded when you submit.
+          graded when you submit. Once solved, the question shows your chosen
+          option and result and cannot be answered again.
         </p>
 
         {status === 'loading' && (

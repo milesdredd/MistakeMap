@@ -10,6 +10,7 @@ import com.mistakemap.course.CourseRepository;
 import com.mistakemap.geniffy.GeniffyMemoryService;
 import com.mistakemap.geniffy.MemoryBriefingResponse;
 import com.mistakemap.geniffy.MemorySummary;
+import com.mistakemap.catalog.TopicWeaknessCatalog;
 import com.mistakemap.syllabus.SharedSyllabusContext;
 import com.mistakemap.syllabus.SharedSyllabusContextService;
 import java.util.ArrayList;
@@ -178,7 +179,9 @@ public class AdaptiveQuestionService {
                 continue;
             }
             String key = misconception.getConfirmedMisconceptionKey();
-            if (key == null || key.isBlank()) {
+            if (key == null
+                    || key.isBlank()
+                    || TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(key)) {
                 continue;
             }
             ConfirmedSignalAccumulator accumulator =

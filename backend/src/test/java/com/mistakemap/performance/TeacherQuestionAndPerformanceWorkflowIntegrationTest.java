@@ -73,7 +73,7 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.correctAnswer").value("4"))
                 .andExpect(jsonPath("$.primaryMisconceptionKey")
-                        .value("general.unclassified_error"))
+                        .value("ai.topic.arithmetic"))
                 .andExpect(jsonPath("$.createdBy").isNumber())
                 .andExpect(jsonPath("$.courseId").value(courseId))
                 .andExpect(jsonPath("$.visibility").value("RESTRICTED"))
@@ -124,7 +124,7 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.correct").value(false))
                 .andExpect(jsonPath("$.analysis.proposed.key")
-                        .value("general.unclassified_error"))
+                        .value("ai.topic.arithmetic"))
                 .andReturn();
         long attemptId = ((Number) JsonPath.read(
                 attemptResult.getResponse().getContentAsString(), "$.id"
@@ -134,7 +134,7 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                         .session(studentOneSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"confirmedMisconceptionKey": "general.unclassified_error"}
+                                {"confirmedMisconceptionKey": "ai.topic.arithmetic"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.analysis.status").value("CONFIRMED"));
@@ -150,7 +150,7 @@ class TeacherQuestionAndPerformanceWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.averageTimeTakenSeconds").value(12.0))
                 .andExpect(jsonPath("$.confirmedMisconceptionCount").value(1))
                 .andExpect(jsonPath("$.misconceptions[0].misconceptionKey")
-                        .value("general.unclassified_error"))
+                        .value("ai.topic.arithmetic"))
                 .andExpect(jsonPath("$.recentAttempts[0].questionId").value(questionId));
 
         mockMvc.perform(get("/api/v1/students/me/performance").session(studentTwoSession))

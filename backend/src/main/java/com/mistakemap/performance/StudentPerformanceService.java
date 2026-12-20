@@ -11,6 +11,7 @@ import com.mistakemap.auth.AppUserRepository;
 import com.mistakemap.auth.UserRole;
 import com.mistakemap.catalog.MisconceptionCatalog;
 import com.mistakemap.catalog.MisconceptionCatalogRepository;
+import com.mistakemap.catalog.TopicWeaknessCatalog;
 import com.mistakemap.course.Course;
 import com.mistakemap.course.CourseRepository;
 import com.mistakemap.web.ApiException;
@@ -129,10 +130,14 @@ public class StudentPerformanceService {
                         ConfirmationState.CONFIRMED
                 );
         Map<String, Long> confirmedCounts = new LinkedHashMap<>();
+        long visibleConfirmedRecordCount = 0;
         for (StudentMisconception misconception : confirmed) {
             String key = misconception.getConfirmedMisconceptionKey();
-            if (key != null && !key.isBlank()) {
+            if (key != null
+                    && !key.isBlank()
+                    && !TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(key)) {
                 confirmedCounts.merge(key, 1L, Long::sum);
+                visibleConfirmedRecordCount += 1;
             }
         }
 
@@ -191,7 +196,7 @@ public class StudentPerformanceService {
                 averageConfidence,
                 averageTimeTakenSeconds,
                 confirmedCounts.size(),
-                confirmed.size(),
+                visibleConfirmedRecordCount,
                 masteredCount,
                 lastAttemptAt,
                 misconceptions,

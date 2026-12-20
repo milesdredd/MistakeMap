@@ -4,6 +4,7 @@ import com.mistakemap.ai.AiClient;
 import com.mistakemap.catalog.MisconceptionCatalog;
 import com.mistakemap.catalog.MisconceptionCatalogRepository;
 import com.mistakemap.catalog.Question;
+import com.mistakemap.catalog.TopicWeaknessCatalog;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -37,16 +38,19 @@ public class AiMisconceptionAnalyzer implements MisconceptionAnalyzer {
     private final AiClient aiClient;
     private final MisconceptionCatalogRepository catalogRepository;
     private final DeterministicMisconceptionAnalyzer deterministicAnalyzer;
+    private final TopicWeaknessCatalog topicWeaknessCatalog;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public AiMisconceptionAnalyzer(
             AiClient aiClient,
             MisconceptionCatalogRepository catalogRepository,
-            DeterministicMisconceptionAnalyzer deterministicAnalyzer
+            DeterministicMisconceptionAnalyzer deterministicAnalyzer,
+            TopicWeaknessCatalog topicWeaknessCatalog
     ) {
         this.aiClient = aiClient;
         this.catalogRepository = catalogRepository;
         this.deterministicAnalyzer = deterministicAnalyzer;
+        this.topicWeaknessCatalog = topicWeaknessCatalog;
     }
 
     @Override
@@ -64,9 +68,9 @@ public class AiMisconceptionAnalyzer implements MisconceptionAnalyzer {
                 submittedAnswer,
                 reasoning,
                 false
-        );
+        ).filter(key -> !TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(key));
         if (!aiClient.isConfigured()) {
-            return fallback;
+            return fallback.isPresent() ? fallback : topicFallback(question);
         }
         try {
             String rawResponse = aiClient.chat(
@@ -78,17 +82,26 @@ public class AiMisconceptionAnalyzer implements MisconceptionAnalyzer {
                 return aiKey;
             }
             logger.warn(
-                    "AI misconception analysis for question {} returned no usable topic key; using deterministic fallback",
+                    "AI misconception analysis for question {} returned no usable topic key; using fallback",
                     question.getExternalKey()
             );
         } catch (RuntimeException exception) {
             logger.warn(
-                    "AI misconception analysis failed for question {} ({}); using deterministic fallback",
+                    "AI misconception analysis failed for question {} ({}); using fallback",
                     question.getExternalKey(),
                     exception.getClass().getSimpleName()
             );
         }
-        return fallback;
+        return fallback.isPresent() ? fallback : topicFallback(question);
+    }
+
+    private Optional<String> topicFallback(Question question) {
+        MisconceptionCatalog weakness = topicWeaknessCatalog.ensureForTopic(
+                question.getTopic(),
+                question.getSubtopic(),
+                question.getExam()
+        );
+        return Optional.of(weakness.getKey());
     }
 
     private String buildUserPrompt(
@@ -118,6 +131,9 @@ public class AiMisconceptionAnalyzer implements MisconceptionAnalyzer {
                 .append("\n\n");
         builder.append("Weakness topic catalog:\n");
         for (MisconceptionCatalog entry : catalogRepository.findAll()) {
+            if (TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(entry.getKey())) {
+                continue;
+            }
             builder.append("- ").append(entry.getKey())
                     .append(" | ").append(entry.getLabel())
                     .append(" | ").append(entry.getDescription())
@@ -148,6 +164,9 @@ public class AiMisconceptionAnalyzer implements MisconceptionAnalyzer {
         String normalizedKey = rawKey == null
                 ? ""
                 : rawKey.strip().toLowerCase(Locale.ROOT);
+        if (TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(normalizedKey)) {
+            return Optional.empty();
+        }
         if (!normalizedKey.isEmpty() && catalogRepository.existsById(normalizedKey)) {
             return Optional.of(normalizedKey);
         }

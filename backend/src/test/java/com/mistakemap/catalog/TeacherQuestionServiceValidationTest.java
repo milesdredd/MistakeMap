@@ -18,6 +18,7 @@ class TeacherQuestionServiceValidationTest {
 
     private QuestionRepository questionRepository;
     private MisconceptionCatalogRepository catalogRepository;
+    private TopicWeaknessCatalog topicWeaknessCatalog;
     private AiQuestionService aiQuestionService;
     private CourseService courseService;
     private TeacherQuestionService service;
@@ -26,6 +27,7 @@ class TeacherQuestionServiceValidationTest {
     void setUp() {
         questionRepository = mock(QuestionRepository.class);
         catalogRepository = mock(MisconceptionCatalogRepository.class);
+        topicWeaknessCatalog = mock(TopicWeaknessCatalog.class);
         CourseRepository courseRepository = mock(CourseRepository.class);
         aiQuestionService = mock(AiQuestionService.class);
         courseService = mock(CourseService.class);
@@ -37,6 +39,7 @@ class TeacherQuestionServiceValidationTest {
                 questionRepository,
                 catalogRepository,
                 courseRepository,
+                topicWeaknessCatalog,
                 aiQuestionService,
                 courseService
         );

@@ -18,13 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TeacherQuestionService {
 
-    public static final String DEFAULT_MISCONCEPTION_KEY = "general.unclassified_error";
     private static final String DEFAULT_ANSWER_TYPE = "EXACT";
 
     private final QuestionRepository questionRepository;
     private final MisconceptionCatalogRepository catalogRepository;
-  
     private final CourseRepository courseRepository;
+    private final TopicWeaknessCatalog topicWeaknessCatalog;
     private final AiQuestionService aiQuestionService;
     private final CourseService courseService;
 
@@ -32,12 +31,14 @@ public class TeacherQuestionService {
             QuestionRepository questionRepository,
             MisconceptionCatalogRepository catalogRepository,
             CourseRepository courseRepository,
+            TopicWeaknessCatalog topicWeaknessCatalog,
             AiQuestionService aiQuestionService,
             CourseService courseService
     ) {
         this.questionRepository = questionRepository;
         this.catalogRepository = catalogRepository;
         this.courseRepository = courseRepository;
+        this.topicWeaknessCatalog = topicWeaknessCatalog;
         this.aiQuestionService = aiQuestionService;
         this.courseService = courseService;
     }
@@ -122,6 +123,9 @@ public class TeacherQuestionService {
 
         String explanation = normalize(request.explanation());
         String misconceptionKey = normalize(request.primaryMisconceptionKey());
+        if (TopicWeaknessCatalog.LEGACY_UNCLASSIFIED_KEY.equals(misconceptionKey)) {
+            misconceptionKey = null;
+        }
         if (explanation == null) {
             AiQuestionService.QuestionEnrichment enrichment =
                     aiQuestionService.enrichQuestion(
@@ -137,16 +141,22 @@ public class TeacherQuestionService {
                 misconceptionKey = enrichment.misconceptionKey();
             }
         }
+        final MisconceptionCatalog misconception;
         if (misconceptionKey == null) {
-            misconceptionKey = DEFAULT_MISCONCEPTION_KEY;
+            misconception = topicWeaknessCatalog.ensureForTopic(
+                    requireTrimmed(request.topic()),
+                    requireTrimmed(request.subtopic()),
+                    exam
+            );
+        } else {
+            String resolvedMisconceptionKey = misconceptionKey;
+            misconception = catalogRepository
+                    .findById(resolvedMisconceptionKey)
+                    .orElseThrow(() -> new ApiException(
+                            HttpStatus.BAD_REQUEST,
+                            "Unknown misconception key: " + resolvedMisconceptionKey
+                    ));
         }
-        final String resolvedMisconceptionKey = misconceptionKey;
-        MisconceptionCatalog misconception = catalogRepository
-                .findById(resolvedMisconceptionKey)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.BAD_REQUEST,
-                        "Unknown misconception key: " + resolvedMisconceptionKey
-                ));
 
         Question question = new Question(
                 "teacher-" + UUID.randomUUID(),
