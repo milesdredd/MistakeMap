@@ -24,19 +24,30 @@ public class TeacherQuestionService {
     private final QuestionRepository questionRepository;
     private final MisconceptionCatalogRepository catalogRepository;
   
+    private final CourseRepository courseRepository;
     private final AiQuestionService aiQuestionService;
     private final CourseService courseService;
 
     public TeacherQuestionService(
             QuestionRepository questionRepository,
             MisconceptionCatalogRepository catalogRepository,
+            CourseRepository courseRepository,
             AiQuestionService aiQuestionService,
             CourseService courseService
     ) {
         this.questionRepository = questionRepository;
         this.catalogRepository = catalogRepository;
+        this.courseRepository = courseRepository;
         this.aiQuestionService = aiQuestionService;
         this.courseService = courseService;
+    }
+
+    @Transactional
+    public TeacherQuestionResponse createQuestion(
+            AppUser teacher,
+            CreateQuestionRequest request
+    ) {
+        return createQuestion(teacher, null, request);
     }
 
     @Transactional
@@ -45,29 +56,18 @@ public class TeacherQuestionService {
             Long courseId,
             CreateQuestionRequest request
     ) {
-        if (request == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Question request is required");
+        Course course = null;
+        String exam = requireTrimmed(request.exam());
+        if (courseId != null) {
+            course = courseService.requireOwnedCourse(teacher, courseId);
+            exam = course.getExam();
         }
-        String prompt = requireTrimmed("prompt", request.prompt());
-        requireTrimmed("exam", request.exam());
-        String topic = requireTrimmed("topic", request.topic());
-        String subtopic = requireTrimmed("subtopic", request.subtopic());
-        String difficulty = requireTrimmed("difficulty", request.difficulty())
-                .toUpperCase(Locale.ROOT);
-        if (courseId == null) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "Course-scoped question creation requires an owned course"
-            );
-        }
-        Course course = courseService.requireOwnedCourse(teacher, courseId);
-        String exam = course.getExam();
         String answerType = normalize(request.answerType());
         if (answerType == null) {
             answerType = DEFAULT_ANSWER_TYPE;
         }
 
-        String correctAnswer = normalize(request.correctAnswer());
+        String correctAnswer = requireTrimmed(request.correctAnswer());
         String optionA = null;
         String optionB = null;
         String optionC = null;
@@ -113,7 +113,7 @@ public class TeacherQuestionService {
             optionD = normalizedOptions.get(3);
             correctAnswer = normalizedOptions.get(correctIndex);
             answerType = "MCQ";
-        } else if (correctAnswer == null) {
+        } else if (correctAnswer.isEmpty()) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
                     "Correct answer is required"
@@ -125,12 +125,12 @@ public class TeacherQuestionService {
         if (explanation == null) {
             AiQuestionService.QuestionEnrichment enrichment =
                     aiQuestionService.enrichQuestion(
-                            prompt,
+                            requireTrimmed(request.prompt()),
                             normalizedOptions,
                             correctAnswer,
-                            topic,
-                            subtopic,
-                            difficulty
+                            requireTrimmed(request.topic()),
+                            requireTrimmed(request.subtopic()),
+                            requireTrimmed(request.difficulty()).toUpperCase(Locale.ROOT)
                     );
             explanation = enrichment.explanation();
             if (misconceptionKey == null) {
@@ -151,10 +151,10 @@ public class TeacherQuestionService {
         Question question = new Question(
                 "teacher-" + UUID.randomUUID(),
                 exam,
-                topic,
-                subtopic,
-                difficulty,
-                prompt,
+                requireTrimmed(request.topic()),
+                requireTrimmed(request.subtopic()),
+                requireTrimmed(request.difficulty()).toUpperCase(Locale.ROOT),
+                requireTrimmed(request.prompt()),
                 answerType.toUpperCase(Locale.ROOT),
                 correctAnswer,
                 explanation,
@@ -162,7 +162,7 @@ public class TeacherQuestionService {
                 true,
                 QuestionVisibility.RESTRICTED,
                 teacher.getId(),
-                course.getId(),
+                course == null ? null : course.getId(),
                 optionA,
                 optionB,
                 optionC,
@@ -200,38 +200,6 @@ public class TeacherQuestionService {
                 .toList();
     }
 
-    @Transactional
-    public TeacherQuestionResponse assignQuestionToCourse(
-            AppUser teacher,
-            Long questionId,
-            Long courseId
-    ) {
-        if (courseId == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "courseId is required");
-        }
-        Question question = questionRepository.findById(questionId)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "Question not found"
-                ));
-        if (teacher == null
-                || teacher.getId() == null
-                || question.getCreatedBy() == null
-                || !question.getCreatedBy().equals(teacher.getId())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Question access required");
-        }
-        if (question.getVisibility() == QuestionVisibility.PUBLIC_CATALOG) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "Public catalog questions cannot be reassigned"
-            );
-        }
-        Course course = courseService.requireOwnedCourse(teacher, courseId);
-        question.assignToCourse(course.getId(), course.getExam());
-        questionRepository.save(question);
-        return TeacherQuestionResponse.from(question);
-    }
-
     private String normalize(String value) {
         if (value == null) {
             return null;
@@ -240,13 +208,7 @@ public class TeacherQuestionService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private String requireTrimmed(String field, String value) {
-        if (value == null || value.isBlank()) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    field + " is required"
-            );
-        }
-        return value.strip();
+    private String requireTrimmed(String value) {
+        return value == null ? "" : value.strip();
     }
 }

@@ -142,6 +142,7 @@ public class StudentPracticeService {
                     draft.explanation(),
                     weakness.key(),
                     true,
+                    QuestionVisibility.RESTRICTED,
                     student.getId(),
                     null,
                     null,
